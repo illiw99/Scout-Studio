@@ -20,6 +20,25 @@ class BundleTests(unittest.TestCase):
             startup.start();self.addCleanup(startup.stop)
 
     @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'desktop extra is not installed')
+    def test_close_before_first_event_does_not_start_model_worker(self):
+        os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+        from PySide6.QtCore import QSettings
+        from PySide6.QtWidgets import QApplication
+        from scout.desktop.app import Studio
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            settings = QSettings(str(root / 'isolated.ini'), QSettings.Format.IniFormat)
+            window = Studio(root, settings=settings)
+            try:
+                self.assertTrue(window.close())
+                app.processEvents()
+                Studio.prepare_default_model.assert_not_called()
+                self.assertFalse(window.tasks)
+            finally:
+                bundle._dispose_smoke_window(window, app)
+
+    @unittest.skipUnless(importlib.util.find_spec('PySide6'), 'desktop extra is not installed')
     def test_smoke_teardown_unloads_and_destroys_media_objects(self):
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
         from PySide6.QtCore import QSettings

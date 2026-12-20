@@ -95,11 +95,11 @@ def smoke_test(report_path: Path, *, runtime_files=None) -> int:
 
 def _dispose_smoke_window(window, app):
     """Release decoder/file handles before removing Windows smoke fixtures."""
-    from PySide6.QtCore import QCoreApplication, QEvent, QThreadPool
+    from PySide6.QtCore import QCoreApplication, QEvent
     # A queued completion signal can arrive just before QRunnable.run returns.
     # Drain those workers while QApplication still exists, before destroying
     # the objects their callbacks reference.
-    assert QThreadPool.globalInstance().waitForDone(10000), 'Studio workers did not stop'
+    assert window.pool.waitForDone(10000), 'Studio workers did not stop'
     # stop() alone retains the media source and its open file on Windows.
     # Clear transport intent too, so queued playback callbacks cannot reopen it.
     window.transport.set_clips([])

@@ -181,7 +181,12 @@ class Studio(QMainWindow):
         self.refresh_queue()
         if not self.rows:
             self.empty_action.setFocus()
-        QTimer.singleShot(0, self.prepare_default_model)
+        # A window can close before the first event-loop iteration. Do not
+        # launch a worker after closeEvent has already checked for active work.
+        self.model_startup = QTimer(self)
+        self.model_startup.setSingleShot(True)
+        self.model_startup.timeout.connect(self.prepare_default_model)
+        self.model_startup.start(0)
 
     def build_ui(self):
         library_menu = self.menuBar().addMenu('Library')
@@ -2420,6 +2425,7 @@ class Studio(QMainWindow):
         if self.importing or self.jobs.current or self.jobs.pending or self.tasks:
             event.ignore()
             return
+        self.model_startup.stop()
         if self.fullscreen_dialog is not None:
             self.fullscreen_dialog.close()
         self.detection_settings.close()

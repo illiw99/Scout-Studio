@@ -33,17 +33,37 @@ config=root/'config.json';cfg.save(config)
 job=worker.new_job('cut',config,{'name_pattern':'checked_<N>'});path=root/'job.json';worker.write_job(path,job)
 assert worker.run(path)==0
 assert (game/'Scout/clips/checked_1.mp4').is_file()
-if sys.argv[2]=='qt':
- from PySide6.QtCore import QSettings
- from PySide6.QtWidgets import QApplication
- from scout.desktop.app import Studio
- app=QApplication([])
- QSettings.setDefaultFormat(QSettings.Format.IniFormat)
- QSettings.setPath(QSettings.Format.IniFormat,QSettings.Scope.UserScope,str(root/'settings'))
- window=Studio(root/'empty-library');window.jobs.timer.stop();window.timer.stop();window.close();app.processEvents()
+if sys.argv[2] == 'qt':
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication
+    from scout.desktop.app import Studio
+    from scout.desktop.bundle import _dispose_smoke_window
+    from scout.model_packs import ModelStore
+
+    app = QApplication([])
+    errors = []
+
+    class TestStudio(Studio):
+        def model_store(self):
+            return ModelStore(root / 'model-packs')
+
+        def show_error(self, message):
+            errors.append(message)
+
+    settings = QSettings(str(root / 'settings.ini'), QSettings.Format.IniFormat)
+    window = TestStudio(root / 'empty-library', settings=settings)
+    window.show()
+    # Dispatch startup before shutdown, then deliver worker completions while
+    # their Qt receivers and the temporary model store are still alive.
+    app.processEvents()
+    assert not window.model_startup.isActive(), 'Startup callback did not run'
+    assert window.pool.waitForDone(15000), 'Startup worker timed out'
+    app.processEvents()
+    assert not window.tasks and not errors, errors
+    _dispose_smoke_window(window, app)
 assert not any(name in sys.modules for name in ('torch','ultralytics','sklearn','matplotlib'))
 '''
-            result = subprocess.run([sys.executable, '-c', script, directory,
+            result = subprocess.run([sys.executable, '-X', 'faulthandler', '-c', script, directory,
                           'qt' if importlib.util.find_spec('PySide6') else 'noqt'],
                          cwd=Path(__file__).resolve().parents[1],
                          env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
