@@ -5,6 +5,20 @@ implementation and validation history.
 
 ## Unreleased
 
+## 1.0.5 — 2026-12-20
+
+- Installed builds check for updates at startup. Turn this off in Help or
+  use **Check for updates…** whenever you prefer.
+- Choose **Update & restart** on supported installations. Scout verifies the
+  download, waits for you to finish active work and asks about unsaved edits.
+  **Download only** remains available for manual installation.
+- Upgrading from 1.0.3 or 1.0.4? Download 1.0.5, close Scout and run the
+  installer once. In-place updates are available for subsequent releases.
+- Refresh the [German](docs/scout-studio-quickstart-de.pdf) and
+  [English](docs/scout-studio-quickstart-en.pdf) quick starts with current
+  screenshots, cutting instructions and update steps.
+- Start native installation tests independently as each platform build finishes.
+
 ## 1.0.4 — 2026-12-20
 
 - Simplify the first game import and show what to do next when marking fields.

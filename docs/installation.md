@@ -149,7 +149,7 @@ After [building the packages](development.md#build-packages), install the wheel
 into the target environment, adding `[desktop]` for the native app:
 
 ```bash
-python -m pip install './dist/scout_flag-1.0.4-py3-none-any.whl[desktop]'
+python -m pip install './dist/scout_flag-1.0.5-py3-none-any.whl[desktop]'
 scout-studio
 ```
 
