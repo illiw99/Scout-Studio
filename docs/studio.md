@@ -6,7 +6,9 @@ Scout Studio provides a native desktop window for the complete match workflow.
 Open **Scout Studio** from the Linux Applications menu after the one-time setup
 below. Day-to-day use needs no terminal or Python knowledge.
 
-The welcome screen opens with **Import game**. An empty or unavailable game
+The welcome screen opens with **Import game**. The sidebar appears when the
+library has entries. **Library → New empty match…** is also available before
+the first import. An empty or unavailable game
 offers **Refresh match**; inactive editors stay hidden until footage is ready.
 The compact summaries leave more room for the field canvas. Search shows the
 number of matching games and a clear message when nothing matches; clearing it
@@ -111,14 +113,14 @@ editor and unsaved changes stay intact. Offline game paths remain registered.
   supports **0.1×–10×**; Scout's **Alt+− / Alt+=** slow down / speed up.
 - **F11**, **Ctrl+Shift+F**, or **F** toggle video fullscreen; **Esc** returns to
   the normal window. Double-click the video for fullscreen. Speed and the current
-  match stay synchronized between windows. **Ctrl+0** opens Jobs; **Ctrl+Q** quits.
+  match stay synchronized between windows. **Ctrl+0** opens Queue; **Ctrl+Q** quits.
   Shortcuts keep normal text-field behavior; **Ctrl+S** works while editing.
-  Unsaved edits prompt before leaving a marker. Film Hub's navy, gray and lavender
-  palette has light and dark modes, selected with the top-right sun/moon icon and remembered between
-  launches. No Film Hub server is required.
+  Unsaved edits prompt before leaving a marker. The sun/moon button switches between
+  light and dark modes. Studio remembers the choice between launches. No Film Hub server is required.
 - Playback, marker and timeline controls use compact SVG symbols with accessible
-  names and action-only tooltips. Shortcut hints appear only in **?**; press
-  **?**, **/**, or **F1** for the scrollable guide. **=/−** zoom, **0** fits the
+  names and action-only tooltips. The status bar shows common gestures. For the full
+  guide choose **Help → Keyboard shortcuts…**, or press **?**, **/** or **F1**
+  during review. **=/−** zoom, **0** fits the
   match, and **Ctrl+Shift+P** centers on the cursor. Exact position, window length
   and marker bounds stay visible.
 - Use **Undo/Redo** (Ctrl+Z / Ctrl+Shift+Z) for marker additions, deletions,
@@ -129,7 +131,7 @@ editor and unsaved changes stay intact. Offline game paths remain registered.
   markers with their original source footage and saves an exact original backup.
   A play split across files that become separated is kept as separate ranges.
 - **Export clips** confirms clip settings before adding the job to the queue.
-  The **pre-play** (left extension) and **post-play** (right extension) symbols
+  The **Before play** and **After play** fields
   beneath the plays list control extra seconds included in every clip. The hatched regions with dashed outlines
   show the extra footage around each solid play marker. Padding follows marker
   edits, stops at the first/last frame of available footage, and can cross camera
@@ -138,8 +140,8 @@ editor and unsaved changes stay intact. Offline game paths remain registered.
   restores the timeline preview. The saved play boundaries remain unchanged.
   The compact sidebar also holds the filename pattern. Numbering starts at 1,
   with digit width chosen automatically from the clip count. Play-list names and
-  timeline labels follow the resulting export names immediately, so there is no
-  separate filename preview. Changes are remembered automatically per match;
+  timeline labels follow the export names immediately. The confirmation dialog
+  previews the first filename and destination. Changes are remembered per match;
   **Export clips** opens the final confirmation with those settings already filled.
   Use **<N>** anywhere in the pattern, such as `Saints_<N>_offense`. Original
   play-number/time names are also available.

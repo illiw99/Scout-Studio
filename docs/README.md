@@ -7,6 +7,7 @@ in the research/engineering ledgers rather than kept as competing current guides
 | --- | --- |
 | Install or upgrade Studio | [Installation](installation.md), [updates](updates.md) |
 | Review and export a match | [Studio guide](studio.md) |
+| Design native screens and controls | [Desktop style guide](style-guide.md) |
 | Automate or train from the CLI | [CLI guide](cli.md) |
 | Current default, accuracy, speed and released installers | [Model status](model-status.md), [default setup](default-model.md) |
 | Model components, origins and licensing | [Model inventory](model-inventory.md) |
