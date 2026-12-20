@@ -4,6 +4,8 @@
 film, finding plays, and exporting clips. Watch the full match, refine play
 boundaries on the timeline, and keep your work in a portable `review.mlt` file.
 
+One-page quick start: [Deutsch (PDF)](docs/scout-studio-quickstart-de.pdf) · [English (PDF)](docs/scout-studio-quickstart-en.pdf)
+
 The application is written in Python and PySide6. Daily review happens in a
 normal desktop window; a command-line interface is available for automation.
 
