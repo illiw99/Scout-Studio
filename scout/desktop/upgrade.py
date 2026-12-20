@@ -124,7 +124,11 @@ try {
     }
     $stream = [IO.File]::Open($package, 'Open', 'Read', 'Read')
     try {
-        if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $env:SCOUT_DIGEST) {
+        $hasher = [Security.Cryptography.SHA256]::Create()
+        try {
+            $digest = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '')
+        } finally { $hasher.Dispose() }
+        if ($digest -ne $env:SCOUT_DIGEST) {
             throw 'Installer changed'
         }
         $folder = [IO.Path]::GetDirectoryName($exe)
@@ -134,6 +138,7 @@ try {
     } finally { $stream.Dispose() }
     Start-Process -FilePath $exe
 } catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
     Start-Process -FilePath $exe -ArgumentList '--update-failed'
 }
 """

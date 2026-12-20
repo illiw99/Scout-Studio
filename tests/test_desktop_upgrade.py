@@ -108,10 +108,10 @@ class HandoffTests(unittest.TestCase):
             stub = """
 function Start-Process($FilePath, $ArgumentList, [switch]$PassThru, [switch]$Wait) {
     if ($PassThru) {
-        Write-Host "install:$ArgumentList"
+        [Console]::WriteLine('install:' + $ArgumentList)
         return @{ExitCode=0}
     }
-    Write-Host "restart:$ArgumentList"
+    [Console]::WriteLine('restart:' + $ArgumentList)
 }
 """
             for digest, valid in [(candidate().sha256, True), ('0'*64, False)]:
@@ -119,8 +119,8 @@ function Start-Process($FilePath, $ArgumentList, [switch]$PassThru, [switch]$Wai
                 result = subprocess.run([str(upgrade.powershell()), '-NoProfile', '-NonInteractive',
                                          '-Command', stub + upgrade._WINDOWS],
                                         env=env, capture_output=True, text=True, check=True, timeout=30)
-                self.assertEqual('install:/SP-' in result.stdout, valid)
-                self.assertEqual('restart:--update-failed' in result.stdout, not valid)
+                self.assertEqual('install:/SP-' in result.stdout, valid, (result.stdout, result.stderr))
+                self.assertEqual('restart:--update-failed' in result.stdout, not valid, result.stderr)
                 self.assertIn('restart:', result.stdout)
 
     @unittest.skipUnless(sys.platform == 'darwin', 'Native macOS image upgrade')
