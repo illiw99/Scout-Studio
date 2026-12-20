@@ -75,6 +75,8 @@ class DesktopIntegrationTests(unittest.TestCase):
                 studio.show()
                 self.app.processEvents()
                 self.assertIs(studio.workspace_stack.currentWidget(), studio.empty_workspace)
+                self.assertTrue(studio.sidebar.isHidden())
+                self.assertGreaterEqual(studio.empty_hint.height(), studio.empty_hint.heightForWidth(studio.empty_hint.width()))
                 with patch.object(studio, 'import_game') as import_game:
                     studio.empty_action.click()
                     import_game.assert_called_once()
@@ -91,6 +93,7 @@ class DesktopIntegrationTests(unittest.TestCase):
                 studio.match = 'Keep current editor'
                 studio.refresh_library()
                 selected = studio.match_list.currentItem()
+                self.assertTrue(studio.sidebar.isVisible())
                 studio.search.setText('not present')
                 self.assertTrue(studio.search_empty.isVisible())
                 self.assertTrue(selected.isHidden())
@@ -336,7 +339,7 @@ class DesktopIntegrationTests(unittest.TestCase):
                 self.assertIs(studio.workspace_stack.currentWidget(), studio.tabs)
                 item = studio.match_list.currentItem()
                 self.assertIsNotNone(item)
-                self.assertIn('1 videos', item.text())
+                self.assertEqual(item.text(), 'Upcoming game\n1 video  ·  Field setup')
                 self.assertNotIn('No videos', item.text())
                 self.assertEqual(errors, [])
             finally:
@@ -449,12 +452,15 @@ class DesktopIntegrationTests(unittest.TestCase):
             studio.show_error = errors.append
             studio.show()
             self.wait_for(lambda: bool(studio.data) and studio.frame_ready)
+            self.assertFalse(studio.tabs.isTabEnabled(1))
+            self.assertFalse(studio.undo_button.isEnabled())
             # Draw a field with real native mouse events.
             rect = studio.canvas.image_rect()
             for x, y in [(.1, .2), (.9, .2), (.9, .8), (.1, .8)]:
                 QTest.mouseClick(studio.canvas, Qt.MouseButton.LeftButton,
                     pos=QPoint(int(rect.x()+x*rect.width()), int(rect.y()+y*rect.height())))
             self.assertTrue(studio.dirty)
+            self.assertIn('Save field', studio.banner.text())
             self.assertTrue(studio.save_current())
             self.assertFalse(studio.dirty)
             studio.next_video()
@@ -471,6 +477,7 @@ class DesktopIntegrationTests(unittest.TestCase):
             studio.reload_match()
             self.wait_for(lambda: studio.data is not None and bool(studio.data['plays']) and studio.frame_ready)
             studio.plays.setCurrentRow(0)
+            self.assertTrue(studio.tabs.isTabEnabled(1))
             self.assertEqual(len(studio.transport.clips), 2)
             self.assertEqual(studio.transport.duration, 4.)
             studio.transport.pause()

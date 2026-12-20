@@ -44,7 +44,8 @@ def match_list_text(row):
         detail = 'No videos in this folder'
     else:
         badge = 'Review ready' if row['review'] else 'Field setup'
-        detail = f"{row['files']} videos  ·  {badge}"
+        count = row['files']
+        detail = f"{count} video{'s' if count != 1 else ''}  ·  {badge}"
     return f"{row['name'].replace('_', ' ')}\n{detail}"
 
 PLAYBACK_RATES = [.1, .2, .25, .5, .75, 1., 1.25, 1.5, 2., 3., 4., 5., 7.5, 8., 10.]
@@ -79,12 +80,13 @@ class ImportDialog(QDialog):
         self.files = list(files)
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
-        layout.addWidget(label('Bring your next game in.', 'title'))
-        hint = label('Choose a match or type a new name. Original files stay where they are.', 'muted')
+        layout.addWidget(label('Copy video files', 'title'))
+        hint = label('Choose a match or type a new name. Scout copies the selected files and keeps the originals.', 'muted')
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.name = ChevronComboBox()
         self.name.setEditable(True)
+        self.name.setAccessibleName('Match name')
         self.name.addItems(names)
         self.name.setCurrentText(selected or '')
         self.name.setPlaceholderText('e.g. W4_SAI_CON')
@@ -159,6 +161,9 @@ class Studio(QMainWindow):
         self.setAcceptDrops(True)
         self.setWindowIcon(QIcon(str(application_icon_path())))
         self.shuttle_hold = False
+        self.context_hint = label('', 'caption')
+        self.context_hint.setContentsMargins(10, 2, 0, 2)
+        self.statusBar().addWidget(self.context_hint, 1)
         self.build_ui()
         QApplication.instance().installEventFilter(self)
         geometry = self.settings.value('mainWindowGeometry')
@@ -174,21 +179,26 @@ class Studio(QMainWindow):
         self.timer.start(3000)
         self.refresh_library()
         self.refresh_queue()
-        self.statusBar().showMessage('Import a game folder to use its videos in place. Right-click a match for actions.')
+        if not self.rows:
+            self.empty_action.setFocus()
         QTimer.singleShot(0, self.prepare_default_model)
 
     def build_ui(self):
         library_menu = self.menuBar().addMenu('Library')
+        library_menu.addAction('Import game folder…', self.import_game)
+        self.new_match_action = library_menu.addAction('New empty match…', self.new_match)
+        library_menu.addSeparator()
         library_menu.addAction('Reveal library folder', self.reveal_library)
         library_menu.addAction('Back up library index…', self.backup_library_index)
         library_menu.addAction('Import library index…', self.import_library_index)
-        help_menu = self.menuBar().addMenu('Help')
-        help_menu.addAction('Check for updates…', self.check_for_updates)
         models_menu = self.menuBar().addMenu('Models')
         models_menu.addAction('Import model pack…', self.import_model_pack)
         models_menu.addAction('Activate installed pack…', self.activate_model_pack)
         models_menu.addAction('Roll back model pack', self.rollback_model_pack)
         models_menu.addAction('Import complete play pipeline…', self.import_play_pipeline)
+        help_menu = self.menuBar().addMenu('Help')
+        help_menu.addAction('Keyboard shortcuts…', self.show_shortcuts)
+        help_menu.addAction('Check for updates…', self.check_for_updates)
         shell = QWidget()
         self.setCentralWidget(shell)
         outer = QHBoxLayout(shell)
@@ -201,9 +211,14 @@ class Studio(QMainWindow):
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(14, 18, 14, 14)
         side.setSpacing(10)
-        side.addWidget(label('SCOUT', 'brand'))
-        side.addSpacing(12)
-        self.import_game_button = button('+  Import game', self.import_game, True)
+        identity = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(self.windowIcon().pixmap(32, 32))
+        identity.addWidget(logo)
+        identity.addWidget(label('Scout Studio', 'brand'), 1)
+        side.addLayout(identity)
+        side.addSpacing(6)
+        self.import_game_button = button('+  Import game', self.import_game)
         side.addWidget(self.import_game_button)
         self.search = QLineEdit()
         self.search.setPlaceholderText('Search matches…')
@@ -214,6 +229,8 @@ class Studio(QMainWindow):
         self.library_heading = label('MATCH LIBRARY', 'eyebrow')
         side.addWidget(self.library_heading)
         self.match_list = QListWidget()
+        self.match_list.setAccessibleName('Match library')
+        self.match_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.match_list.currentItemChanged.connect(self.match_changed)
         self.match_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.match_list.customContextMenuRequested.connect(self.match_context_menu)
@@ -235,13 +252,12 @@ class Studio(QMainWindow):
         header.addWidget(self.library_toggle)
         titles = QVBoxLayout()
         titles.setSpacing(2)
-        self.workspace_label = label('MATCH WORKSPACE', 'eyebrow')
-        titles.addWidget(self.workspace_label)
-        self.title = label('Welcome to Scout Studio', 'title')
+        self.title = label('Scout Studio', 'title')
+        self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setMinimumWidth(0)
         self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         titles.addWidget(self.title)
-        self.subtitle = label('Import a game folder, draw the field, and find every play.', 'muted')
+        self.subtitle = label('', 'muted')
         self.subtitle.setWordWrap(True)
         titles.addWidget(self.subtitle)
         header.addLayout(titles, 1)
@@ -266,7 +282,7 @@ class Studio(QMainWindow):
         detection_layout = QVBoxLayout(self.detection_settings)
         detection_layout.setContentsMargins(24, 24, 24, 24)
         detection_layout.setSpacing(16)
-        detection_layout.addWidget(label('Find plays your way', 'title'))
+        detection_layout.addWidget(label('Detection settings', 'title'))
         detection_hint = label('The default model chooses GPU acceleration when available and falls back to CPU automatically.', 'muted')
         detection_hint.setWordWrap(True)
         detection_layout.addWidget(detection_hint)
@@ -304,12 +320,12 @@ class Studio(QMainWindow):
             layout.addWidget(value)
             layout.addWidget(label(title, 'muted'), 1)
             self.metrics.append(value)
-            metrics.addWidget(card)
+            metrics.addWidget(card, 1)
         self.metrics_container = QWidget()
         self.metrics_container.setLayout(metrics)
         metrics.setContentsMargins(0, 0, 0, 0)
         body.addWidget(self.metrics_container)
-        self.banner = label('01  Import game    →    02  Draw fields    →    03  Find plays    →    04  Review & export', 'muted')
+        self.banner = label('', 'instruction')
         self.banner.setWordWrap(True)
         body.addWidget(self.banner)
         self.tabs = QTabWidget()
@@ -320,16 +336,24 @@ class Studio(QMainWindow):
         self.workspace_stack.addWidget(self.tabs)
         self.empty_workspace = QWidget()
         empty_layout = QVBoxLayout(self.empty_workspace)
+        empty_layout.setSpacing(10)
         empty_layout.addStretch()
-        self.empty_title = label('Your next game starts here.', 'title')
+        mark = QLabel()
+        mark.setPixmap(self.windowIcon().pixmap(72, 72))
+        empty_layout.addWidget(mark, alignment=Qt.AlignmentFlag.AlignCenter)
+        empty_layout.addSpacing(6)
+        self.empty_title = label('', 'title')
         self.empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_layout.addWidget(self.empty_title)
-        self.empty_hint = label('Import a game folder to begin. Your videos stay where they are.', 'muted')
+        self.empty_hint = label('', 'muted')
         self.empty_hint.setWordWrap(True)
         self.empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        empty_layout.addWidget(self.empty_hint)
+        self.empty_hint.setFixedWidth(440)
+        self.empty_hint.setMinimumHeight(3 * self.empty_hint.fontMetrics().lineSpacing())
+        empty_layout.addWidget(self.empty_hint, alignment=Qt.AlignmentFlag.AlignHCenter)
         empty_layout.addSpacing(14)
         self.empty_action = button('Import game', self.empty_workspace_action, True)
+        self.empty_action.setMinimumWidth(166)
         empty_layout.addWidget(self.empty_action, alignment=Qt.AlignmentFlag.AlignCenter)
         empty_layout.addStretch()
         self.workspace_stack.addWidget(self.empty_workspace)
@@ -378,6 +402,7 @@ class Studio(QMainWindow):
         layout.setContentsMargins(0, 18, 0, 0)
         top = QHBoxLayout()
         self.videos = ChevronComboBox()
+        self.videos.setAccessibleName('Camera file')
         self.videos.currentIndexChanged.connect(self.video_changed)
         top.addWidget(self.videos, 1)
         self.field_state = label('Select a match', 'muted')
@@ -389,6 +414,7 @@ class Studio(QMainWindow):
         seek = QHBoxLayout()
         seek.addWidget(label('Reference frame', 'muted'))
         self.frame_slider = QSlider(Qt.Orientation.Horizontal)
+        self.frame_slider.setAccessibleName('Reference frame')
         self.frame_slider.setEnabled(False)
         self.frame_slider.sliderReleased.connect(self.seek_frame)
         self.frame_slider.valueChanged.connect(lambda v: self.frame_time.setText(clock(v / 10)))
@@ -396,9 +422,6 @@ class Studio(QMainWindow):
         self.frame_time = label('00:00', 'muted')
         seek.addWidget(self.frame_time)
         layout.addLayout(seek)
-        help_text = label('Click around the playable field. Drag corners to adjust. Right-click a corner to remove it.', 'muted')
-        help_text.setWordWrap(True)
-        layout.addWidget(help_text)
         controls = QHBoxLayout()
         self.undo_button = button('Undo point', self.canvas.undo)
         self.clear_button = button('Clear field', self.canvas.clear)
@@ -419,7 +442,7 @@ class Studio(QMainWindow):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 6, 0, 0)
         layout.setSpacing(6)
-        self.review_hint = label('', 'muted')
+        self.review_hint = label('', 'error')
         self.review_hint.setWordWrap(True)
         self.review_hint.hide()
         layout.addWidget(self.review_hint)
@@ -463,6 +486,7 @@ class Studio(QMainWindow):
         self.player.errorOccurred.connect(self.show_video_error)
         self.play_slider = SeekSlider(Qt.Orientation.Horizontal)
         self.play_slider.setObjectName('playSeek')
+        self.play_slider.setAccessibleName('Match position')
         self.play_slider.setRange(0, 0)
         self.play_slider.sliderPressed.connect(self.transport.begin_scrub)
         self.play_slider.sliderMoved.connect(lambda value: self.transport.scrub(value/1000))
@@ -530,6 +554,8 @@ class Studio(QMainWindow):
         inspector.addLayout(heading)
         self.plays = QListWidget()
         self.plays.setObjectName('playList')
+        self.plays.setAccessibleName('Plays')
+        self.plays.setToolTip('Select to preview. Double-click to edit times and label.')
         self.plays.setMinimumHeight(96)
         self.plays.currentRowChanged.connect(self.preview_play)
         inspector.addWidget(self.plays, 1)
@@ -657,7 +683,7 @@ class Studio(QMainWindow):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(18, 14, 18, 18)
         layout.setSpacing(12)
-        self.queue_label = label('Ready when you are.', 'muted')
+        self.queue_label = label('', 'muted')
         self.queue_label.setWordWrap(True)
         layout.addWidget(self.queue_label)
         self.job_progress = QProgressBar()
@@ -675,6 +701,7 @@ class Studio(QMainWindow):
         layout.addWidget(label('ACTIVITY LOG', 'queueSection'))
         self.log_view = QPlainTextEdit()
         self.log_view.setReadOnly(True)
+        self.log_view.setPlaceholderText('Processing details will appear here when a job starts.')
         self.log_view.setMaximumBlockCount(1000)
         layout.addWidget(self.log_view, 1)
         row = QHBoxLayout()
@@ -946,6 +973,10 @@ class Studio(QMainWindow):
             item.setHidden(text.casefold() not in item.text().casefold())
             visible += not item.isHidden()
         total = self.match_list.count()
+        if not total or self.library_toggle.isHidden():
+            self.sidebar.setVisible(bool(total))
+            self.library_toggle.setVisible(bool(total))
+            self.library_toggle.setChecked(bool(total))
         self.library_heading.setText(f'MATCH LIBRARY · {visible} / {total}' if text else f'MATCH LIBRARY · {total}')
         self.search_empty.setVisible(bool(text and not visible))
 
@@ -964,10 +995,12 @@ class Studio(QMainWindow):
         """Keep empty/loading states useful without exposing inactive editors."""
         has_footage = bool(self.data and self.data['clips'])
         self.workspace_stack.setCurrentWidget(self.tabs if has_footage else self.empty_workspace)
+        self.update_context_hint()
         self.metrics_container.setVisible(has_footage and self.tabs.currentIndex() != 1)
         self.banner.setVisible(has_footage and self.tabs.currentIndex() != 1)
         self.run_button.setVisible(has_footage and self.tabs.currentIndex() != 1)
         self.empty_action.setEnabled(not self.loading and not self.importing)
+        self.subtitle.setVisible(bool(self.match) and not has_footage)
         if self.loading:
             self.empty_title.setText('Opening your match…')
             self.empty_hint.setText('Checking footage and saved work.')
@@ -979,8 +1012,8 @@ class Studio(QMainWindow):
             self.empty_action.setText('Refresh match')
             self.empty_action.show()
         else:
-            self.empty_title.setText('Your next game starts here.')
-            self.empty_hint.setText('Import a game folder, draw the field, and find your plays. Your videos stay where they are.')
+            self.empty_title.setText('Import your first game')
+            self.empty_hint.setText('Choose the folder containing one game’s videos. Scout Studio includes camera subfolders and leaves the originals in place.')
             self.empty_action.setText('Import game')
             self.empty_action.show()
 
@@ -1009,6 +1042,7 @@ class Studio(QMainWindow):
         self.load_token += 1
         self.frame_token += 1
         token = self.load_token
+        self.review_hint.hide()
         self.title.setText(name.replace('_', ' '))
         self.title.setToolTip(name.replace('_', ' '))
         self.subtitle.setText('Loading your match…')
@@ -1044,8 +1078,6 @@ class Studio(QMainWindow):
             self.review_stamp = data['review'].stat().st_mtime_ns if data['review'].exists() else None
             if not data['clips']:
                 self.subtitle.setText('No videos in this folder. Add footage, then refresh the match.')
-            else:
-                self.subtitle.setText('Your match is ready to review.' if data['review'].exists() else 'Set up each camera file, then let Scout find the action.')
             # Refresh also reflects videos added directly to a linked folder.
             row = next((row for row in self.rows if row['name'] == name), None)
             if row is not None:
@@ -1056,6 +1088,9 @@ class Studio(QMainWindow):
                     if item.data(Qt.ItemDataRole.UserRole) == name:
                         item.setText(match_list_text(row))
             self.update_metrics()
+            has_review = bool(data['review_hash'])
+            self.tabs.setTabEnabled(1, has_review)
+            self.tabs.setTabToolTip(1, '' if has_review else 'Run Find plays to prepare a review.')
             self.video_changed(0)
             self.update_actions()
             self.tab_changed(self.tabs.currentIndex())
@@ -1097,12 +1132,19 @@ class Studio(QMainWindow):
 
         self.task(lambda _: order_by_filename(review, digest), complete, failed)
 
+    def update_context_hint(self):
+        if not self.data or not self.data['clips']:
+            hint = 'Right-click a match for folder and refresh options.' if self.rows else ''
+        elif self.tabs.currentIndex() == 1:
+            hint = 'Space: play or pause    ·    Shift + drag: add a play    ·    Drag an edge: trim    ·    Double-click: edit'
+        else:
+            hint = 'Click around the field to add corners. Drag to adjust a corner or right-click to remove it.'
+        self.context_hint.setText(hint)
+
     def tab_changed(self, index):
         self.update_workspace()
         review = index == 1
-        self.workspace_label.setVisible(not review)
-        self.subtitle.setVisible(not review)
-        self.sidebar.setVisible(not review or (self.review_library_visible and not self.focus_mode))
+        self.sidebar.setVisible(bool(self.rows) and (not review or (self.review_library_visible and not self.focus_mode)))
         self.library_toggle.setChecked(not self.sidebar.isHidden())
         self.inspector_panel.setVisible(not self.focus_mode)
         self.tabs.tabBar().setVisible(not review or not self.focus_mode)
@@ -1112,6 +1154,8 @@ class Studio(QMainWindow):
             self.transport.seek(0., play=False)
 
     def toggle_library(self):
+        if not self.rows:
+            return
         visible = self.sidebar.isHidden()
         self.sidebar.setVisible(visible)
         self.library_toggle.setChecked(visible)
@@ -1219,6 +1263,7 @@ class Studio(QMainWindow):
         data = self.data
         busy = bool(self.match_busy())
         self.import_game_button.setEnabled(not self.importing)
+        self.new_match_action.setEnabled(not self.importing)
         pipeline_spec,pipeline_error=self.selected_pipeline_spec()
         from scout.play_approaches import pipeline_info
         needs_fields=pipeline_spec is None or pipeline_info(pipeline_spec).input_kind=='person-features'
@@ -1248,27 +1293,34 @@ class Studio(QMainWindow):
         for widget in (self.mark_in_button, self.mark_out_button, self.play_name, self.play_in, self.play_out):
             widget.setEnabled(review and not busy)
         editable = bool(data and self.frame_ready and not busy)
-        self.save_button.setEnabled(bool(data and self.frame_ready and not busy and len(self.canvas.points) >= 3))
+        self.save_button.setEnabled(editable and len(self.canvas.points) >= 3)
         self.canvas.setEnabled(editable)
-        self.undo_button.setEnabled(editable)
-        self.clear_button.setEnabled(editable)
+        self.undo_button.setEnabled(editable and bool(self.canvas.points))
+        self.clear_button.setEnabled(editable and bool(self.canvas.points))
         self.frame_slider.setEnabled(bool(data and data['clips'] and self.frame_ready))
         self.next_button.setEnabled(bool(data and self.videos.currentIndex() < len(data['clips'])-1))
         if busy:
-            self.banner.setText('Processing is scheduled for this match. Field changes unlock when it finishes.')
-        elif data and not data['clips']:
-            self.banner.setText('No videos in this folder. Add footage, then refresh the match.')
+            message = 'Processing scheduled. Open Queue to check progress.'
+        elif pipeline_error and not review:
+            message = 'Profile unavailable. Choose a different profile in Detection settings.'
+        elif self.dirty:
+            message = ('Save field to keep your changes.' if len(self.canvas.points) >= 3 else
+                       'Mark at least three corners to save this field.')
         elif review:
-            self.banner.setText('Review ready  ·  Preview and refine your plays, then export clips to share with your team.')
+            message = 'Open Review & export to check the plays and create MP4 clips.'
         elif ready:
-            self.banner.setText('Selected video pipeline is ready. Find plays will prepare your review.' if not needs_fields else
-                                'All fields are saved. Find plays will prepare your review automatically.')
+            message = 'Ready for detection. Select Find plays to start.'
+        elif data and self.videos.currentIndex() >= 0 and data['regions'][self.videos.currentIndex()]:
+            message = 'Field saved. Choose a camera file without a check mark to continue.'
         else:
-            self.banner.setText('Draw and save a field for every camera file to get started.')
+            message = 'Choose a clear reference frame, then mark at least three corners of the field.'
+        self.banner.setText(message)
 
     def field_changed(self):
         self.dirty = True
-        self.field_state.setText(f'{len(self.canvas.points)} corners · unsaved')
+        count = len(self.canvas.points)
+        corners = 'corner' if count == 1 else 'corners'
+        self.field_state.setText(f'{count} {corners} · unsaved')
         self.update_actions()
 
     def resolve_dirty(self):
@@ -1514,9 +1566,8 @@ class Studio(QMainWindow):
         self.canvas.update()
         for metric in self.metrics:
             metric.setText('—')
-        self.title.setText('Your next game starts here.')
+        self.title.setText('Scout Studio')
         self.title.setToolTip('')
-        self.subtitle.setText('Import a game folder to get started.')
         self.refresh_library()
         self.update_actions()
         self.statusBar().showMessage(f'{name} removed from the library. Files kept on disk.', 10000)
@@ -1648,8 +1699,8 @@ class Studio(QMainWindow):
             row_height = max(32, self.queue_list.sizeHintForRow(0))
             self.queue_list.setFixedHeight(min(165, row_height*self.queue_list.count()+12))
         self.queue_label.setText('External processing is running. New jobs wait here and start automatically afterward.' if external else
-                                 'Processing one match at a time. You can browse other matches while Scout works.' if busy else
-                                 'Ready when you are. Jobs run one at a time.')
+                                 'Processing one match at a time. You can browse other matches while Scout works.' if busy or self.jobs.pending else
+                                 'No jobs waiting. Use Find plays or Export clips to start a job.')
         self.cancel_button.setEnabled(bool(self.jobs.current or self.jobs.pending))
         if busy and self.job_progress.value() == 0:
             self.job_progress.setRange(0, 0)
@@ -1657,7 +1708,7 @@ class Studio(QMainWindow):
             self.job_progress.setRange(0, 100)
         self.queue_progress_changed(self.job_progress.value())
         count = len(external)+len(self.jobs.pending)+bool(self.jobs.current)
-        self.queue_button.setText(f'Queue · {count}' if count else 'Queue · idle')
+        self.queue_button.setText(f'Queue · {count}' if count else 'Queue')
         self.update_actions()
 
     def poll(self):

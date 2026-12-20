@@ -106,7 +106,11 @@ class FieldCanvas(QWidget):
         rect = self.image_rect()
         painter.drawImage(rect, self.image)
         poly = QPolygonF([QPointF(rect.x()+x*rect.width(), rect.y()+y*rect.height()) for x, y in self.points])
-        painter.setPen(QPen(QColor(colors['focus']), 2))
+        # Footage can be dark or bright regardless of the application theme.
+        if len(poly) >= 2:
+            painter.setPen(QPen(QColor('#10141d'), 4))
+            painter.drawPolygon(poly)
+        painter.setPen(QPen(QColor('#bac8ff'), 2))
         tint = QColor(colors['focus'])
         tint.setAlpha(38)
         painter.setBrush(tint)

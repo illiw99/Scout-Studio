@@ -398,7 +398,8 @@ class MarkerTimeline(QWidget):
             p.drawLine(QPointF(x, 27), QPointF(x, 81))
             p.setPen(QColor(colors['muted']))
             text = timecode(tick)[3:] if self.span < 15 else timecode(tick)[3:8] if self.duration < 3600 else timecode(tick)[:8]
-            p.drawText(QRectF(x+3, 5, 100, 21), text)
+            if x + 3 + p.fontMetrics().horizontalAdvance(text) <= self.width():
+                p.drawText(QRectF(x+3, 5, 100, 21), text)
             tick += step
         p.save()
         p.setClipRect(self.track())
@@ -421,14 +422,13 @@ class MarkerTimeline(QWidget):
             if moving and selected and self.draft:
                 a, b = self.draft
                 rect = QRectF(self.x(a), 41, max(3., self.x(b)-self.x(a)), 30)
-            fill = QColor(colors['accent'])
-            fill.setAlpha(110 if selected else 65)
+            fill = QColor(colors['accent'] if selected else colors['selected'])
             p.setPen(QPen(QColor(colors['accent'] if selected else colors['focus']), 2.5 if selected else 1.5))
             p.setBrush(fill)
             p.drawRoundedRect(rect, 3, 3)
             visible = rect.intersected(self.track())
             if visible.width() > 30:
-                p.setPen(QColor(colors['text']))
+                p.setPen(QColor(colors['bg'] if selected else colors['text']))
                 name = self.display_names[i] if i < len(self.display_names) else str(i+1)
                 text = f'{name} · {marker.end-marker.start:.1f}s' if visible.width() > 100 else name
                 text = p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, int(visible.width()-10))

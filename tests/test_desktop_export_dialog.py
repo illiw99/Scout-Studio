@@ -30,11 +30,13 @@ class ExportDialogTests(unittest.TestCase):
             dialog.pattern.setText('Saints_<N>_offense')
             self.assertEqual(dialog.names,
                              ['Saints_1_offense.mp4', 'Saints_2_offense.mp4'])
+            self.assertIn('Saints_1_offense.mp4', dialog.content.example.text())
             self.assertEqual(dialog.options(), dict(name_pattern='Saints_<N>_offense', start_number=1,
                                                    pre_play=0., post_play=0.))
             dialog.pattern.setText('../<N>')
             self.assertFalse(dialog.export_button.isEnabled())
             self.assertTrue(dialog.error.text())
+            self.assertNotIn('.mp4', dialog.content.example.text())
             dialog.accept()
             self.assertEqual(dialog.result(), 0)
             dialog.style.setCurrentIndex(1)

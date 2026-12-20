@@ -5,14 +5,16 @@ The sibling repository is a design reference, never a runtime dependency.
 """
 from string import Template
 
-DARK = dict(bg='#111315', surface='#1b1f23', raised='#272c32', input='#171b1f',
-            text='#e9edf1', muted='#a7b0ba', border='#3d454e', art='#292f39',
-            accent='#bac8ff', selected='#2b3145', focus='#93a8f0', hero='#1c202c', danger='#f2aaa1',
-            primary='#040040', primary_text='#ffffff', video='#000000', cursor='#b8b13f')
-LIGHT = dict(bg='#f5f6f8', surface='#ffffff', raised='#edf0f4', input='#ffffff',
-             text='#222831', muted='#626d7a', border='#d5dbe3', art='#e5e9f4',
-             accent='#343b88', selected='#edf0ff', focus='#6978c5', hero='#e9ecf7', danger='#a73732',
-             primary='#040040', primary_text='#ffffff', video='#000000', cursor='#827c20')
+DARK = dict(bg='#10141d', surface='#191f2c', raised='#252e40', input='#111722',
+            text='#f1f4fb', muted='#b0bcd0', border='#39455c', art='#292f39',
+            accent='#bac8ff', selected='#29375a', focus='#91aaff', hero='#1c202c', danger='#ffaaa6',
+            primary='#b4c5ff', primary_text='#101c43', primary_hover='#cfdaff',
+            video='#000000', cursor='#ffcf56')
+LIGHT = dict(bg='#f4f6fb', surface='#ffffff', raised='#e9eef8', input='#ffffff',
+             text='#142039', muted='#52617a', border='#c9d2e3', art='#e5e9f4',
+             accent='#33499e', selected='#dfe7ff', focus='#465fb7', hero='#e9ecf7', danger='#a52626',
+             primary='#354fa8', primary_text='#ffffff', primary_hover='#263e8c',
+             video='#000000', cursor='#926000')
 
 
 def active_colors():
@@ -22,7 +24,7 @@ def active_colors():
 
 
 _SHEET = Template('''
-QWidget { background: $bg; color: $text; font-family: "Inter", "DejaVu Sans"; font-size: 13px; }
+QWidget { background: $bg; color: $text; font-family: "Inter", "Segoe UI", "DejaVu Sans", "Helvetica Neue"; font-size: 13px; }
 QFrame#sidebar { background: $surface; border-right: 1px solid $border; }
 QFrame#card { background: $surface; border: 1px solid $border; border-radius: 14px; }
 QFrame#summary { background: $surface; border: 1px solid $border; border-radius: 8px; }
@@ -38,17 +40,18 @@ QLabel#videoMessage { color: #cbd2dc; font-size: 16px; }
 QSplitter::handle { background: transparent; width: 6px; }
 QSplitter::handle:hover { background: $border; }
 QLabel { background: transparent; }
-QLabel#brand { font-size: 27px; font-weight: 800; color: $accent; letter-spacing: 3px; }
+QLabel#brand { font-size: 18px; font-weight: 700; color: $text; }
 QLabel#title { font-size: 22px; font-weight: 700; }
 QLabel#muted { color: $muted; }
-QLabel#eyebrow { color: $accent; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
+QLabel#eyebrow { color: $accent; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 QLabel#metric { font-size: 26px; font-weight: 700; }
 QPushButton { background: $raised; border: 1px solid $border; border-radius: 8px; padding: 9px 14px; font-weight: 600; }
 QPushButton:hover { background: $selected; border-color: $focus; }
 QPushButton:pressed, QPushButton:checked { background: $selected; color: $accent; border-color: $focus; }
 QPushButton:disabled { color: $muted; background: $surface; border-color: $border; }
-QPushButton#primary { background: $primary; color: $primary_text; border: 1px solid #7377a4; }
-QPushButton#primary:hover { background: #343b88; }
+QPushButton#primary { background: $primary; color: $primary_text; border: 1px solid $primary; }
+QPushButton#primary:hover { background: $primary_hover; }
+QPushButton#primary:pressed { background: $selected; color: $accent; }
 QPushButton#primary:disabled { background: $raised; color: $muted; border-color: $border; }
 QPushButton#transportPlay { background: $accent; color: $bg; border: none; border-radius: 16px; }
 QPushButton[iconOnly="true"] { padding: 0; border-radius: 7px; }
@@ -70,8 +73,9 @@ QLabel#transportTime { font-size: 11px; color: $muted; }
 QComboBox#transportSpeed { padding: 1px 22px 1px 4px; min-height: 20px; font-size: 11px; }
 QListWidget { background: transparent; border: none; outline: none; }
 QListWidget::item { padding: 12px; margin: 3px 0; border-radius: 8px; color: $text; }
-QListWidget::item:selected { background: $selected; color: $accent; }
 QListWidget::item:hover { background: $raised; }
+QListWidget::item:selected { background: $selected; color: $accent; }
+QListWidget::item:selected:focus { border: 1px solid $focus; }
 QListWidget#playList::item { padding: 7px 6px; margin: 1px 0; font-size: 12px; }
 QDockWidget::title { background: $raised; color: $text; padding: 8px; }
 QDockWidget#globalQueue { background: $surface; border: 1px solid $border; }
@@ -87,7 +91,9 @@ QPushButton#queueCancel:disabled { color: $muted; }
 QListWidget#queueJobs { background: $input; border: 1px solid $border; border-radius: 8px; }
 QListWidget#queueJobs::item { padding: 8px 10px; margin: 1px 3px; }
 QTabWidget::pane { border: none; }
-QTabBar::tab { background: transparent; color: $muted; padding: 13px 18px; border-bottom: 2px solid $border; }
+QTabBar::tab { background: transparent; color: $muted; padding: 9px 16px; font-weight: 600; border-bottom: 2px solid $border; }
+QTabBar::tab:hover { color: $text; background: $raised; }
+QTabBar::tab:disabled { color: $muted; }
 QTabBar::tab:selected { color: $accent; border-bottom: 2px solid $focus; }
 QProgressBar { background: $border; border: none; border-radius: 4px; height: 7px; text-align: center; }
 QProgressBar::chunk { background: $focus; border-radius: 4px; }
@@ -108,6 +114,17 @@ QMenu::item:disabled { color: $muted; }
 QMenu::separator { height: 1px; background: $border; margin: 4px 8px; }
 QToolTip { background: $surface; color: $text; border: 1px solid $focus; padding: 6px; }
 QStatusBar { color: $muted; border-top: 1px solid $border; }
+QLabel#error { color: $danger; }
+QLabel#instruction { color: $accent; font-weight: 600; }
+QLabel#caption { color: $muted; font-size: 12px; }
+QMenuBar { background: $surface; padding: 2px; }
+QMenuBar::item { background: transparent; padding: 4px 10px; }
+QMenuBar::item:selected { background: $selected; color: $accent; }
+QPushButton:focus, QPushButton#queueControl:focus, QPushButton#queueCancel:focus,
+QPushButton#transportPlay:focus, QPushButton#primary:focus { border: 2px solid $focus; }
+QPushButton#primary:focus, QPushButton#transportPlay:focus { border-color: $primary_text; }
+QSlider::handle:horizontal:focus { border: 2px solid $text; }
+QTabBar::tab:selected:focus { background: $selected; }
 QDialogButtonBox QPushButton { min-width: 75px; }
 ''')
 

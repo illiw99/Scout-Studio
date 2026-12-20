@@ -45,12 +45,14 @@ class RuntimeSetupDialog(QDialog):
         self.setWindowTitle('Set up Scout Studio')
         self.setMinimumWidth(500)
         layout = QVBoxLayout(self)
-        title = QLabel('Get Scout ready for your computer')
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(14)
+        title = QLabel('Set up play detection')
         title.setObjectName('title')
         layout.addWidget(title)
-        explanation = QLabel('Scout automatically installs the processing packages for your computer in its own private environment. '
-                             'This is needed once for automatic play detection. '
-                             'You can skip setup to review and export saved plays offline.')
+        explanation = QLabel('Stay online while Scout downloads the tools for automatic play detection. '
+                             'You can skip this step to review and export saved plays offline.')
+        explanation.setObjectName('muted')
         explanation.setWordWrap(True)
         layout.addWidget(explanation)
         self.status = QLabel('Checking your computer…')
@@ -58,6 +60,8 @@ class RuntimeSetupDialog(QDialog):
         layout.addWidget(self.status)
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
+        self.progress.setTextVisible(False)
+        self.progress.setAccessibleName('Detection setup progress')
         layout.addWidget(self.progress)
         buttons = QHBoxLayout()
         self.skip = QPushButton('Skip for now')
@@ -89,8 +93,9 @@ class RuntimeSetupDialog(QDialog):
 
     def report_progress(self, message, percent):
         if not self.cancelled.is_set():
-            self.status.setText(message)
-            self.progress.setRange(0, 0 if message.startswith(('Checking','Installing','Downloading')) else 100)
+            ongoing = message.startswith(('Checking', 'Installing', 'Downloading'))
+            self.status.setText(message if ongoing else f'{message} · {percent}%')
+            self.progress.setRange(0, 0 if ongoing else 100)
             self.progress.setValue(percent)
 
     def complete(self, ready):
