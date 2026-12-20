@@ -31,10 +31,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: |
-            pyproject.toml
-            packaging/locks/*.txt
       - name: Create isolated build environment
         shell: bash
         run: |
@@ -67,7 +63,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libopengl0 libxcb-cursor0 libpulse0 libasound2
+          sudo apt-get install -y libegl1 libopengl0 libxcb-cursor0 libpulse0 libasound2 libva-drm2
       - name: Build small native pip recipes
         shell: bash
         env:

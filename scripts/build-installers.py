@@ -290,7 +290,7 @@ def build() -> None:
             'libxkbcommon0, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, '
             'libxcb-shape0, libxcb-xinerama0, libxcb-xkb1, libxkbcommon-x11-0, '
             'libxcb-image0, libxcb-render-util0, libdbus-1-3, libfontconfig1, '
-            'libasound2, libpulse0\n'
+            'libasound2, libpulse0, libva-drm2\n'
             'Description: Native football video review and play detection\n', encoding='utf-8')
         launch = stage / 'usr/bin/Scout-Studio'
         launch.parent.mkdir(parents=True)
