@@ -127,6 +127,8 @@ class CandidateTests(unittest.TestCase):
         names = {self.tool.installer_name('1.2.3', target) for target in self.tool.PLATFORMS}
         self.assertEqual({path.name for path in output.iterdir()}, names)
         notes=(self.root/'release-notes.md').read_text()
+        for language in ('de', 'en'):
+            self.assertIn(f"/blob/v1.2.3/docs/scout-studio-quickstart-{language}.pdf", notes)
         published=json.loads(notes.split('<!-- scout-installer-evidence-v1\n',1)[1].split('\n-->',1)[0])
         self.assertEqual(published['context'],self.identity)
         self.assertEqual(len(published['platforms']),4)

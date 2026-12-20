@@ -6,6 +6,7 @@ in the research/engineering ledgers rather than kept as competing current guides
 | Need | Read |
 | --- | --- |
 | Install or upgrade Studio | [Installation](installation.md), [updates](updates.md) |
+| One-page setup and cutting guides | [Deutsch (PDF)](scout-studio-quickstart-de.pdf) · [English (PDF)](scout-studio-quickstart-en.pdf) |
 | Review and export a match | [Studio guide](studio.md) |
 | Design native screens and controls | [Desktop style guide](style-guide.md) |
 | Automate or train from the CLI | [CLI guide](cli.md) |

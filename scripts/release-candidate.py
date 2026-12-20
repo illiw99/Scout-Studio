@@ -334,7 +334,13 @@ def assemble(downloaded, selection, tag, output, *, require_upgrade=False):
         candidate['signing']=manifest.get('signing','not-configured')
         candidate['files']={name:manifest['files'][name]}
         published['platforms'].append(dict(candidate=candidate,test_result=evidence))
-    notes=('Exact tested installers. Processing dependencies install from pinned upstream wheels during setup. '
+    docs = f"https://github.com/{identity['repository']}/blob/{tag}/docs"
+    notes=('Quick start (PDF): '
+           f'[Deutsch]({docs}/scout-studio-quickstart-de.pdf) · '
+           f'[English]({docs}/scout-studio-quickstart-en.pdf)\n\n'
+           f'[Update instructions]({docs}/updates.md) · '
+           f'[Changelog](https://github.com/{identity["repository"]}/blob/{tag}/CHANGELOG.md)\n\n'
+           'Exact tested installers. Processing dependencies install from pinned upstream wheels during setup. '
            'Build, upgrade and installed-test reports remain in GitHub Actions artifacts.\n\n'
            '<!-- scout-installer-evidence-v1\n'+json.dumps(published,separators=(',',':'))+'\n-->\n')
     require(len(notes)<64000,'Release notes exceed metadata bound')
