@@ -13,20 +13,19 @@ concurrency:
   group: installers-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
+# A single build matrix makes every smoke test wait for the slowest build.
+# Share steps, not runners: each clean install depends only on its own artifact.
+# Job and evidence step names are checked by scripts/release-candidate.py.
 jobs:
-  build:
+  build-linux-x86-64:
     name: Build ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
+    strategy: &linux-x86-64
       matrix:
         include:
           - {platform: linux-x86_64, os: ubuntu-22.04}
-          - {platform: windows-x86_64, os: windows-2022}
-          - {platform: macos-arm64, os: macos-15}
-          - {platform: macos-x86_64, os: macos-15-intel}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
-    steps:
+    steps: &build-steps
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -42,10 +41,15 @@ jobs:
           with open(os.environ['GITHUB_PATH'], 'a') as output:
               output.write(str(scripts) + '\n')
           PYTHON
-      - name: Free unused SDK space on disposable Linux build runner
+      - &linux-space
+        name: Free SDK space only on low-disk Linux runners
         if: runner.os == 'Linux'
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          # Leave room for unpacked engines and temporary installer copies.
+          for sdk in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup; do
+            if (( $(df -k --output=avail . | tail -1) >= 16 * 1024 * 1024 )); then break; fi
+            sudo rm -rf "$sdk"
+          done
           df -h .
       - name: Install exact platform dependency snapshot
         shell: bash
@@ -144,20 +148,13 @@ jobs:
           retention-days: 30
           compression-level: 0
 
-  install-test:
+  install-test-linux-x86-64:
     name: Install and smoke test ${{ matrix.platform }}
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {platform: linux-x86_64, os: ubuntu-22.04}
-          - {platform: windows-x86_64, os: windows-2022}
-          - {platform: macos-arm64, os: macos-15}
-          - {platform: macos-x86_64, os: macos-15-intel}
+    needs: build-linux-x86-64
+    strategy: *linux-x86-64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
-    steps:
+    steps: &install-steps
       # No checkout or application dependency installation in the system environment.
       # The installed application downloads upstream packages into its private engines.
       - uses: actions/setup-python@v5
@@ -167,10 +164,10 @@ jobs:
         with:
           name: installer-${{ matrix.platform }}
           path: downloaded
+      - *linux-space
       - name: Install Linux desktop runtime and virtual display
         if: runner.os == 'Linux'
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo apt-get update
           sudo apt-get install -y xvfb xauth libasound2 libpulse0
       - name: Verify downloaded candidate before installing
@@ -217,3 +214,57 @@ jobs:
             downloaded/upgrade-report.json
             downloaded/*.log
           if-no-files-found: ignore
+
+  build-windows-x86-64:
+    name: Build ${{ matrix.platform }}
+    strategy: &windows-x86-64
+      matrix:
+        include:
+          - {platform: windows-x86_64, os: windows-2022}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps: *build-steps
+
+  install-test-windows-x86-64:
+    name: Install and smoke test ${{ matrix.platform }}
+    needs: build-windows-x86-64
+    strategy: *windows-x86-64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps: *install-steps
+
+  build-macos-arm64:
+    name: Build ${{ matrix.platform }}
+    strategy: &macos-arm64
+      matrix:
+        include:
+          - {platform: macos-arm64, os: macos-15}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps: *build-steps
+
+  install-test-macos-arm64:
+    name: Install and smoke test ${{ matrix.platform }}
+    needs: build-macos-arm64
+    strategy: *macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps: *install-steps
+
+  build-macos-x86-64:
+    name: Build ${{ matrix.platform }}
+    strategy: &macos-x86-64
+      matrix:
+        include:
+          - {platform: macos-x86_64, os: macos-15-intel}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps: *build-steps
+
+  install-test-macos-x86-64:
+    name: Install and smoke test ${{ matrix.platform }}
+    needs: build-macos-x86-64
+    strategy: *macos-x86-64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps: *install-steps
