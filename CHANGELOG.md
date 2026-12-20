@@ -5,6 +5,15 @@ implementation and validation history.
 
 ## Unreleased
 
+## 1.0.4 — 2026-12-20
+
+- Simplify the first game import and show what to do next when marking fields.
+- Improve keyboard focus, field outlines and selected plays in both themes.
+- Label the extra time before and after each play and preview the first MP4
+  filename before exporting.
+- Include the Linux video library required by Qt Multimedia in package
+  dependencies and fix installer builds failing during cache cleanup.
+
 ## 1.0.3 — 2026-11-14
 
 - Publish only native installers; first-launch setup downloads pinned upstream
