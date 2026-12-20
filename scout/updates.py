@@ -1,4 +1,4 @@
-"""Manual release checks and verified installer staging; never self-replace."""
+"""Stable release checks and verified installer staging."""
 from __future__ import annotations
 
 from dataclasses import dataclass

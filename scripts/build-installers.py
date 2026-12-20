@@ -281,6 +281,8 @@ def build() -> None:
             shutil.rmtree(stage)
         app = stage / 'opt/Scout-Studio'
         shutil.copytree(bundle, app, symlinks=True)
+        shutil.copyfile(ROOT / 'scripts/install-update.sh', app / 'install-update')
+        (app / 'install-update').chmod(0o755)
         control = stage / 'DEBIAN'
         control.mkdir()
         (control / 'control').write_text(

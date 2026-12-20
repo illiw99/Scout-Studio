@@ -199,7 +199,7 @@ def active_engine():
 def worker_environment():
     """Let the worker bootloader use its own libraries instead of the GUI's."""
     env = os.environ.copy()
-    env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1', PyInstaller_RESET_ENVIRONMENT='1')
+    env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1', PYINSTALLER_RESET_ENVIRONMENT='1')
     env.pop('PYTHONPATH',None);env.pop('PYTHONHOME',None)
     env['MPLBACKEND']='Agg'
     if getattr(sys, 'frozen', False):

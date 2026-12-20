@@ -1,17 +1,45 @@
 # Application updates
 
-Help → Check for updates performs a manual check of the public stable release
-channel. Nothing contacts the channel during startup. Metadata must identify the
-expected repository, version, platform, installer and matching installed-test
-identity; the release checksum must agree. Downloads use HTTPS, bounded reads,
-size checks and SHA-256 verification before publishing a new staged file in the
-application cache. Cancellation or corruption leaves no published installer.
+## Update a desktop installation
 
-The app offers to reveal the downloaded installer folder and close after pending
-work and unsaved edits are resolved. Run the installer after Scout closes. It does
-not replace a running app, execute downloaded helpers or delete the previous
-installer/model pack. Linux uses the downloaded Debian package; Windows uses its
-per-user setup program; macOS uses its disk image.
+Installed builds check GitHub for a newer stable release at startup. This only
+checks metadata; it never downloads an installer or interrupts playback with a
+dialog. Choose **Help → Check for updates at startup** to turn this off. Use
+**Help → Check for updates…** at any time, including in source checkouts.
+
+Select the version notice in the status bar, then choose:
+
+- **Update & restart** to download, verify and install. Finish queued work first.
+  Scout asks about unsaved fields and play edits before closing. Cancelling that
+  prompt keeps the app open. After installation Scout reopens your library.
+- **Download only** to show the verified installer in its folder. Close Studio
+  before running it manually. Use this for portable builds, source checkouts,
+  read-only application folders or computers without the required system tools.
+- **Later** to keep working without downloading anything.
+
+The new installer cannot change how an older copy of Studio updates itself.
+Versions 1.0.3 and 1.0.4 can download and verify an update but you still need
+to run that installer once. Versions through 1.0.2 require a manual download
+from [GitHub Releases](https://github.com/illiw99/Scout-Studio/releases).
+
+## How installation works
+
+A helper outside Studio waits for the running process to exit before replacing
+files. The installer is checked again at handoff. No passwords are handled by
+Scout. If installation fails or is cancelled, the helper attempts to reopen
+Studio with recovery instructions. The verified download stays in the update
+cache for a retry.
+
+| Platform | Handoff |
+| --- | --- |
+| Windows | PowerShell checks the digest with a read lock, runs per-user Inno Setup in the existing directory and starts Studio. It does not force other apps to close or reboot Windows. |
+| Ubuntu / Debian | The system PolicyKit prompt authorizes the installed helper. It checks a private copy of the package, its name and version, and asks APT for an upgrade without removals. Scout restarts as your normal account. |
+| macOS | For a writable application in Applications or the user's Applications folder, Scout mounts the verified image read-only and validates the copied bundle. It retains the previous bundle until the new launch request succeeds. |
+
+Metadata must identify the expected repository, version, platform, installer
+and matching installed-test identity. Downloads use HTTPS, bounded reads,
+size checks and SHA-256 verification before publishing a new staged file in the
+application cache. Cancellation or corruption leaves no partial installer.
 
 Current releases embed tested candidate identities in their notes and bind them
 to GitHub asset SHA-256 digests. Legacy manifest/checksum attachments remain
@@ -66,5 +94,3 @@ Installer-only releases embed compact tested candidate metadata in a hidden
 release-note block. The checker requires matching install-test evidence and the
 same SHA-256 in GitHub's asset digest before staging a download. Older releases
 with separate manifest/checksum attachments retain their original validation.
-Studio 1.0.2 and earlier cannot read the new release-note format; download the
-1.0.3 installer from GitHub once to upgrade those installations.

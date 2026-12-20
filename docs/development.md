@@ -104,6 +104,11 @@ Hosted tests cannot establish physical Windows GPU speed or every codec/display.
 macOS retries only `hdiutil` resource-busy errors, verifies the final image and
 retains disk-image logs. Native NMS checks catch missing dynamic TorchVision libs.
 
+Each platform's clean install test starts as soon as its own build succeeds.
+Shared YAML step lists keep the four paths equivalent without making a fast
+build wait on a different platform. Installer jobs still use uncached pinned
+dependencies; only the general test workflow caches pip downloads.
+
 Candidate manifests bind version, commit, repository, workflow run/attempt,
 platform, dependency/build metadata, installer/helper hashes and installed-test
 evidence. Raw build artifacts last 30 days, tested candidates 90 days subject to

@@ -115,6 +115,8 @@ class PackagePathTests(unittest.TestCase):
             (root / 'scout/desktop/scout.svg').write_text('<svg/>')
             (root / 'scripts').mkdir()
             (root / 'scripts/test-installer.py').write_text('# fixture')
+            (root / 'scripts/install-update.sh').write_bytes(
+                (Path(__file__).resolve().parents[1] / 'scripts/install-update.sh').read_bytes())
             bundle = root / 'build/installer/dist/Scout-Studio'
             bundle.mkdir(parents=True)
             (bundle / 'Scout-Studio').write_text('#!/bin/sh\nexit 0\n')
@@ -144,6 +146,7 @@ class PackagePathTests(unittest.TestCase):
             self.assertEqual(os.readlink(unpack / 'usr/bin/Scout-Studio'),
                              '/opt/Scout-Studio/Scout-Studio')
             self.assertTrue((unpack / 'opt/Scout-Studio/Scout-Studio').is_file())
+            self.assertTrue(os.access(unpack / 'opt/Scout-Studio/install-update', os.X_OK))
             desktop = (unpack / 'usr/share/applications/scout-studio.desktop').read_text()
             self.assertIn('Name=Scout Studio\n', desktop)
             self.assertIn('Exec=/opt/Scout-Studio/Scout-Studio\n', desktop)

@@ -104,7 +104,7 @@ class ProcessingRuntimeTests(unittest.TestCase):
                 factory.return_value.prepare.return_value=ready
                 self.assertEqual(cli.main(args),17)
                 self.assertEqual(call.call_args.args[0],[str(ready.executable),'--scout-cli',*args])
-                self.assertEqual(call.call_args.kwargs['env']['PyInstaller_RESET_ENVIRONMENT'],'1')
+                self.assertEqual(call.call_args.kwargs['env']['PYINSTALLER_RESET_ENVIRONMENT'],'1')
 
     def test_pipeline_import_uses_engine_and_revalidates_published_recipe(self):
         from types import SimpleNamespace

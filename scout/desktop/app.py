@@ -198,7 +198,8 @@ class Studio(QMainWindow):
         models_menu.addAction('Import complete play pipeline…', self.import_play_pipeline)
         help_menu = self.menuBar().addMenu('Help')
         help_menu.addAction('Keyboard shortcuts…', self.show_shortcuts)
-        help_menu.addAction('Check for updates…', self.check_for_updates)
+        from .update_ui import UpdateController
+        self.updater = UpdateController(self, help_menu)
         shell = QWidget()
         self.setCentralWidget(shell)
         outer = QHBoxLayout(shell)
@@ -729,51 +730,6 @@ class Studio(QMainWindow):
 
     def show_error(self, message):
         QMessageBox.warning(self, 'Scout needs your attention', message)
-
-    def check_for_updates(self):
-        from scout import __version__
-        from scout.updates import check
-        def found(update):
-            if update is None:
-                QMessageBox.information(self, 'Scout Studio', 'You are using the latest available version.')
-                return
-            answer = QMessageBox.question(self, 'Scout Studio update',
-                f'Version {update.version} is available ({update.size / 1024**2:.0f} MB). '
-                'Download the verified installer? Your games and reviews stay in place.')
-            if answer == QMessageBox.StandardButton.Yes:
-                from scout.updates import stage
-                from threading import Event
-                from PySide6.QtWidgets import QProgressDialog
-                cancelled = Event()
-                dialog = QProgressDialog('Downloading Scout Studio…', 'Cancel', 0, 100, self)
-                dialog.setWindowModality(Qt.WindowModality.WindowModal)
-                dialog.canceled.connect(cancelled.set)
-                root = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)) / 'updates'
-                def ready(path):
-                    dialog.close()
-                    self.open_staged_update(path)
-                def failed(message):
-                    dialog.close()
-                    self.show_error(message)
-                task = self.task(lambda progress: stage(update, root, cancelled=cancelled, progress=progress), ready, failed)
-                task.signals.progress.connect(dialog.setValue)
-                dialog.show()
-        self.task(lambda _: check(__version__), found)
-
-    def open_staged_update(self, path):
-        if self.jobs.current or self.jobs.pending or self.tasks or self.importing or self.loading:
-            QMessageBox.information(self, 'Update downloaded',
-                f'The installer is ready at {path}. Finish current work before installing it.')
-            return
-        if not self.resolve_dirty():
-            return
-        answer = QMessageBox.question(self, 'Install Scout Studio update',
-            'Reveal the downloaded installer folder and close Scout Studio? Run the installer after the app closes.')
-        if answer == QMessageBox.StandardButton.Yes:
-            if QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))):
-                self.close()
-            else:
-                self.show_error(f'Open the downloaded installer manually: {path}')
 
     def model_store(self):
         from scout.model_packs import ModelStore
@@ -2460,6 +2416,10 @@ class Studio(QMainWindow):
         if not self.resolve_dirty():
             event.ignore()
             return
+        # The save prompt runs a nested event loop; work may have started there.
+        if self.importing or self.jobs.current or self.jobs.pending or self.tasks:
+            event.ignore()
+            return
         if self.fullscreen_dialog is not None:
             self.fullscreen_dialog.close()
         self.detection_settings.close()
@@ -2490,6 +2450,7 @@ def main(argv=None):
         return cli(argv[argv.index('--scout-cli')+1:])
     parser = argparse.ArgumentParser(description='Scout Studio desktop app')
     parser.add_argument('--workspace', type=Path, help='library folder containing the game index and optional media/')
+    parser.add_argument('--update-failed', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     # Some OpenCV wheels set Qt5 paths at import time. Use this app's Qt6 plugins.
     os.environ['QT_QPA_PLATFORM_PLUGIN_PATH'] = QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)
@@ -2513,6 +2474,10 @@ def main(argv=None):
     window = Studio(root)
     window.show()
     from scout.runtime import profile
+    if args.update_failed:
+        QTimer.singleShot(0, window.updater.report_failure)
+    elif getattr(sys, 'frozen', False):
+        QTimer.singleShot(1500, window.updater.startup)
     if profile() == 'bootstrap':
         from .runtime_setup import ensure_setup
         def prepare_engine():

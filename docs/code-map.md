@@ -22,7 +22,7 @@ when moving responsibilities; read only paths relevant to the task.
 | Game-grouped temporal training and alternative-approach comparison | `scout/temporal_training.py`, `scripts/compare-play-approaches.py`, `scripts/build-play-pipelines.py`, `docs/research-ledger.md` |
 | Versioned trained decision catalogue and distribution | `scout/model_catalog.py`, `models/catalog.json`, `docs/model-inventory.md`, `tests/test_model_catalog.py` |
 | Immutable inference packs, compatibility checks and activation rollback | `scout/model_packs.py`, `tests/test_model_packs.py`, `docs/model-packs.md` |
-| Manual release checks and verified installer staging | `scout/updates.py`, `tests/test_updates.py`, `docs/updates.md` |
+| Release checks, verified staging and in-place updates | `scout/updates.py`, `scout/desktop/update_ui.py`, `scout/desktop/upgrade.py`, `scripts/install-update.sh`, `tests/test_updates.py`, `tests/test_desktop_upgrade.py`, `docs/updates.md` |
 | Field masks, camera movement and polygon setup | `scout/field.py`, `scout/camera.py`, `scout/pick.py`; isolated experiments: `scripts/prepare-camera-region-features.py` |
 | Player tracking and motion features | `scout/track.py`, `scout/features.py` |
 | Heuristic play segmentation | `scout/segment.py` |

@@ -96,6 +96,11 @@ jobs:
       - name: Check macOS disk image creation and retry handling
         if: runner.os == 'macOS'
         run: python -m unittest discover -s tests -p 'test_installer_build.py' -v
+      - name: Exercise platform update handoff with disposable fixtures
+        if: runner.os != 'Linux'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests -p 'test_desktop_upgrade.py' -v
       - name: Build native installer
         env:
           # Certificate/keychain provisioning is external to this unsigned default.
