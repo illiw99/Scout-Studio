@@ -5,6 +5,17 @@ implementation and validation history.
 
 ## Unreleased
 
+## 1.0.6 — 2026-12-26
+
+- Start detection setup only when needed, not every time Studio opens. Use
+  **Models → Set up play detection…** to prepare the engine in advance.
+- Show download speed, transferred bytes and estimated time remaining for
+  future app updates. Hide the estimate during stalls and verification.
+- Align the workspace tabs, keep the playback clock visible in narrow windows,
+  and show filename errors beside the export controls.
+- Fix shutdown races when closing Studio immediately or switching windows.
+- Update both one-page quick starts to cover on-demand detection setup.
+
 ## 1.0.5 — 2026-12-20
 
 - Installed builds check for updates at startup. Turn this off in Help or
