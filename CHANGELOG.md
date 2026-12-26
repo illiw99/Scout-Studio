@@ -9,6 +9,8 @@ implementation and validation history.
 
 - Start detection setup only when needed, not every time Studio opens. Use
   **Models → Set up play detection…** to prepare the engine in advance.
+- Estimate the time left in initial download and installation steps as progress
+  becomes available. Allow more time for slow package servers to respond.
 - Show download speed, transferred bytes and estimated time remaining for
   future app updates. Hide the estimate during stalls and verification.
 - Align the workspace tabs, keep the playback clock visible in narrow windows,

@@ -55,6 +55,41 @@ class PipRuntimeTests(unittest.TestCase):
         store._run=run;store.probe=lambda *args,**kwargs:report
         return store,engine,commands
 
+    def test_package_progress_uses_announced_sizes_and_installed_records(self):
+        from scout.pip_runtime import PackageProgress
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            log = root / 'setup.log'
+            reports = []
+            monitor = PackageProgress(root, lambda *args: reports.append(args))
+            monitor.poll(log)
+            log.write_text('Resolved 2 packages in 1s\nDownloading a (2.0MiB)\n'
+                           'Downloading b (6.0MiB)\n Downloading a\n')
+            monitor.poll(log)
+            monitor.poll(log)
+            self.assertEqual(reports, [('Downloading package batch', 25)])
+            with log.open('a') as output:
+                output.write('Downloading c (992.0MiB)\n')
+            monitor.poll(log)
+            self.assertEqual(reports[-1], ('Downloading package batch', 0.2))
+            log.write_text('Prepared 2 packages in 4s\n')
+            monitor.poll(log)
+            record = monitor.site / 'a.dist-info/RECORD'
+            record.parent.mkdir(parents=True)
+            record.touch()
+            monitor.poll(log)
+            self.assertEqual(reports[-2:], [('Installing packages', 0), ('Installing packages', 50)])
+
+    def test_setup_bootstrap_progress_is_measured_only_on_download(self):
+        with tempfile.TemporaryDirectory() as d:
+            store, engine, _ = self.setup_store(Path(d))
+            reports = []
+            store.ensure(engine, progress=lambda *args: reports.append(args))
+            self.assertEqual(reports[:2], [('Downloading setup tools', 0), ('Downloading setup tools', 100)])
+            reports.clear()
+            store.ensure(engine, progress=lambda *args: reports.append(args))
+            self.assertFalse(any(name.startswith('Downloading') for name, _ in reports))
+
     def test_only_private_managed_python_and_hash_pinned_binary_installs(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);sentinel=root/'system-python';sentinel.write_text('untouched')

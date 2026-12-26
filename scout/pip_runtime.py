@@ -86,6 +86,53 @@ def _open(url):
         Request(url,headers={'User-Agent':'Scout-Studio-setup'}),timeout=30)
 
 
+class PackageProgress:
+    """Observe uv's normal non-terminal output without changing installation.
+
+    uv announces large wheels with a size and reports them again without a
+    size when complete. More downloads may be announced as slots free up.
+    During installation each completed wheel leaves a RECORD in site-packages.
+    """
+    def __init__(self, environment, notify):
+        python = PYTHON_VERSION.rsplit('.', 1)[0]
+        self.site = (environment / 'Lib/site-packages' if os.name == 'nt'
+                     else environment / f'lib/python{python}/site-packages')
+        self.notify = notify
+        self.last = None
+
+    def poll(self, log):
+        try:
+            with log.open('rb') as stream:
+                text = stream.read(128 * 1024).decode('utf-8', errors='replace')
+            prepared = re.search(r'^Prepared (\d{1,6}) packages?\b', text, re.MULTILINE)
+            if prepared:
+                total = int(prepared[1])
+                done = sum(1 for _ in self.site.glob('*.dist-info/RECORD'))
+                phase = 'Installing packages'
+            else:
+                sizes = {}
+                finished = set()
+                for line in text.splitlines():
+                    match = re.fullmatch(r'Downloading ([\w.-]+) \(([0-9]{1,8}(?:\.[0-9]+)?) ?([KMG]iB)\)', line)
+                    if match:
+                        sizes[match[1]] = float(match[2]) * {'KiB': 1024, 'MiB': 1024**2, 'GiB': 1024**3}[match[3]]
+                    elif line.startswith((' Downloading ', ' Downloaded ', 'Downloaded ')):
+                        finished.add(line.split()[-1])
+                total = sum(sizes.values())
+                done = sum(sizes.get(name, 0) for name in finished)
+                phase = 'Downloading package batch'
+        except OSError:
+            # Progress is advisory; the subprocess and verified receipt decide success.
+            return
+        if total:
+            # A large CUDA batch can finish several wheels before reaching 1%.
+            # Only the installer process can signal completion of the step.
+            percent = min(99.9, round(100 * done / total, 1))
+            if (phase, percent) != self.last:
+                self.last = (phase, percent)
+                self.notify(phase, percent)
+
+
 class PipRuntimeStore:
     def __init__(self,catalogue,root=None,*,offline_parts=None,open_url=None):
         from .processing_runtime import cache_root,catalogue_path
@@ -128,10 +175,11 @@ class PipRuntimeStore:
              if not key.startswith(('PIP_','UV_')) and key not in ('PYTHONPATH','PYTHONHOME','VIRTUAL_ENV')}
         env.update(UV_PYTHON_INSTALL_DIR=str(self.python_root),
             UV_PYTHON_DOWNLOADS='automatic',UV_CACHE_DIR=str(self.root/'package-cache'),UV_LINK_MODE='copy',
-            UV_COMPILE_BYTECODE='0',PIP_CONFIG_FILE=os.devnull)
+            UV_COMPILE_BYTECODE='0',PIP_CONFIG_FILE=os.devnull,
+            UV_HTTP_TIMEOUT='120', UV_CONCURRENT_DOWNLOADS='4')
         return env
 
-    def _run(self,command,*,cancelled=None,label='setup',timeout=2400):
+    def _run(self,command,*,cancelled=None,label='setup',timeout=2400,monitor=None):
         from .processing_runtime import _linked
         log=self.root/'setup.log'
         if _linked(log):raise ValueError('Unsafe setup log')
@@ -139,10 +187,14 @@ class PipRuntimeStore:
             process=subprocess.Popen([str(arg) for arg in command],stdout=output,stderr=subprocess.STDOUT,
                 env=self._environment(),start_new_session=os.name=='posix',**background_options())
             begun=time.monotonic()
+            next_poll = begun
             try:
                 while process.poll() is None:
                     self._cancel(cancelled)
                     if time.monotonic()-begun>timeout:raise RuntimeError(f'{label} timed out')
+                    if monitor is not None and time.monotonic() >= next_poll:
+                        monitor.poll(log)
+                        next_poll = time.monotonic() + 0.5
                     time.sleep(.1)
             finally:
                 if process.poll() is None:
@@ -153,7 +205,7 @@ class PipRuntimeStore:
                     process.wait(timeout=10)
         if process.returncode:raise RuntimeError(f'{label} failed: '+log.read_text(errors='replace')[-2000:])
 
-    def _bootstrap(self,cancelled=None):
+    def _bootstrap(self,cancelled=None,progress=None):
         from .processing_runtime import _digest,_linked
         spec=self.catalogue['bootstrap'];folder=self.root/('bootstrap-'+spec['sha256'][:16])
         if _linked(folder):raise ValueError('Unsafe Python bootstrap directory')
@@ -171,13 +223,17 @@ class PipRuntimeStore:
             return executable
         with tempfile.TemporaryDirectory(prefix='.python-bootstrap-',dir=self.root) as temporary:
             stage=Path(temporary);wheel=stage/'upstream.whl';size=0;digest=hashlib.sha256()
+            if progress:
+                progress('Downloading setup tools', 0)
             with self.open_url(spec['url']) as source,wheel.open('xb') as output:
                 while True:
-                    self._cancel(cancelled);block=source.read(1024*1024)
+                    self._cancel(cancelled);block=source.read(256*1024)
                     if not block:break
                     size+=len(block)
                     if size>spec['size']:raise ValueError('Oversized upstream Python installer')
                     digest.update(block);output.write(block)
+                    if progress:
+                        progress('Downloading setup tools', int(100 * size / spec['size']))
             if size!=spec['size'] or digest.hexdigest()!=spec['sha256']:raise ValueError('Python installer checksum mismatch')
             with zipfile.ZipFile(wheel) as archive:
                 entries=[entry for entry in archive.infolist() if entry.filename==spec['member']]
@@ -281,19 +337,21 @@ class PipRuntimeStore:
                             self._verify(existing,existing_spec,cancelled)
                             trusted=True
                     if not trusted:raise ValueError('Unverified private Python; repair setup')
-                uv=self._bootstrap(cancelled)
+                uv=self._bootstrap(cancelled, progress)
                 if _linked(self.python_root):raise ValueError('Unsafe private Python directory')
                 folder.mkdir(mode=0o700)
                 try:
-                    notify('Installing private Python',10)
+                    notify('Installing private Python',0)
                     self._run([uv,'--no-config','--no-cache','venv','--managed-python','--python',PYTHON_VERSION,
                                folder/'venv'],cancelled=cancelled,label='Private Python setup')
-                    notify('Downloading and installing processing packages',30)
+                    notify('Resolving processing packages',0)
                     # Match pip across the two official indexes; exact wheel
                     # hashes prevent dependency-confusion substitutions.
                     self._run([uv,'--no-config','--no-cache','pip','install','--python',python,'--require-hashes',
                         '--index-strategy','unsafe-best-match','--only-binary',':all:','--no-deps','-r',self._asset(spec['requirements'])],
-                        cancelled=cancelled,label='Processing package installation')
+                        cancelled=cancelled,label='Processing package installation',
+                        monitor=PackageProgress(folder/'venv', progress) if progress else None)
+                    notify('Installing Scout processing code', 0)
                     application=folder/'application.txt'
                     application.write_text(self._asset(spec['wheel']).as_uri()+' --hash=sha256:'+self.catalogue['files'][spec['wheel']]['sha256']+'\n')
                     self._run([uv,'--no-config','--no-cache','pip','install','--python',python,'--require-hashes',

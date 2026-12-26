@@ -10,6 +10,13 @@ macOS uses its native architecture with Metal when available. Each prepared
 engine passes a worker probe, and unavailable CUDA processing falls back to CPU.
 Setup never changes a system Python or graphics driver.
 
+Setup shows elapsed time and a separate estimate for each measurable step.
+It uses received bytes for the setup tool, the sizes of large packages announced
+and completed by uv for the current batch, and installed package records during
+installation. Estimates can change as more packages are announced. They clear
+on stalls, verification, cancellation and retry. The log is only a progress
+indicator; installation still requires successful commands, hashes and probes.
+
 Initial setup and repair need an internet connection to download a verified uv
 bootstrap, managed Python and hash-pinned dependencies from their upstream
 sources. The installer embeds the exact recipes and Scout worker wheel. Progress,

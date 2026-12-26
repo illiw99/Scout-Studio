@@ -107,6 +107,39 @@ _dispose_smoke_setup(dialog, app)
         _dispose_smoke_setup(dialog, self.app)
         self.assertFalse(shiboken6.isValid(dialog))
 
+    def test_setup_estimates_reset_for_install_stall_and_verification(self):
+        from scout.desktop.runtime_setup import RuntimeSetupDialog
+        from scout.desktop.bundle import _dispose_smoke_setup
+        class Store:
+            def prepare(self, *, cancelled, progress):
+                cancelled.wait(5)
+                raise RuntimeError('cancelled')
+        dialog = RuntimeSetupDialog(store=Store())
+        dialog.show()
+        self.wait_for(lambda: dialog.busy)
+        try:
+            with patch('scout.desktop.runtime_setup.monotonic') as clock:
+                clock.return_value = dialog.started
+                dialog.report_progress('Downloading package batch', 0)
+                clock.return_value += 10
+                dialog.report_progress('Downloading package batch', 25)
+                self.assertIn('30 s left', dialog.estimate.text())
+                dialog.report_progress('Installing packages', 0)
+                self.assertNotIn('left', dialog.estimate.text())
+                clock.return_value += 5
+                dialog.report_progress('Installing packages', 10)
+                self.assertIn('45 s left', dialog.estimate.text())
+                clock.return_value += 31
+                dialog.refresh_time()
+                self.assertNotIn('left', dialog.estimate.text())
+                dialog.report_progress('Checking processing compatibility', 85)
+                self.assertEqual(dialog.estimate.text(), '')
+                self.assertEqual(dialog.elapsed.text(), 'Elapsed: 46 s')
+        finally:
+            dialog.reject()
+            self.wait_for(lambda: not dialog.busy)
+            _dispose_smoke_setup(dialog, self.app)
+
     def test_skip_waits_for_worker_cancellation_without_blocking_ui(self):
         from scout.desktop.runtime_setup import RuntimeSetupDialog
         started=Event()

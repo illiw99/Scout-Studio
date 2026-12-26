@@ -1,14 +1,19 @@
 """Cancellable on-demand setup on every supported desktop."""
 from threading import Event
+from time import monotonic
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout
 
 from scout.processing_runtime import RuntimeStore, active_engine
+from .update_ui import time_left
+
+
+MEASURED_PHASES = {'Downloading setup tools', 'Downloading package batch', 'Installing packages'}
 
 
 class SetupSignals(QObject):
-    progress = Signal(str, int)
+    progress = Signal(str, float)
     ready = Signal(object)
     failed = Signal(str)
 
@@ -63,6 +68,18 @@ class RuntimeSetupDialog(QDialog):
         self.progress.setTextVisible(False)
         self.progress.setAccessibleName('Detection setup progress')
         layout.addWidget(self.progress)
+        timing = QHBoxLayout()
+        self.elapsed = QLabel()
+        self.elapsed.setObjectName('muted')
+        self.estimate = QLabel()
+        self.estimate.setObjectName('instruction')
+        timing.addWidget(self.elapsed)
+        timing.addStretch()
+        timing.addWidget(self.estimate)
+        layout.addLayout(timing)
+        self.clock = QTimer(self)
+        self.clock.setInterval(1000)
+        self.clock.timeout.connect(self.refresh_time)
         buttons = QHBoxLayout()
         self.skip = QPushButton('Skip for now')
         self.skip.clicked.connect(self.reject)
@@ -87,6 +104,11 @@ class RuntimeSetupDialog(QDialog):
         self.skip.setEnabled(True)
         self.skip.setText('Skip for now')
         self.progress.setRange(0, 0)
+        self.started = monotonic()
+        self.phase = None
+        self.eta = None
+        self.refresh_time()
+        self.clock.start()
         self.task = SetupTask(self.store, self.cancelled, repair=repair)
         self.task.signals.progress.connect(self.report_progress)
         self.task.signals.ready.connect(self.complete)
@@ -94,18 +116,46 @@ class RuntimeSetupDialog(QDialog):
         self.pool.start(self.task)
 
     def report_progress(self, message, percent):
-        if not self.cancelled.is_set():
-            if message == 'Checking installed processing packages':
-                self.title.setText('Checking installed tools')
-            elif message.startswith(('Downloading', 'Installing')):
-                self.title.setText('Setting up play detection')
-            ongoing = message.startswith(('Checking', 'Installing', 'Downloading'))
-            self.status.setText(message if ongoing else f'{message} · {percent}%')
-            self.progress.setRange(0, 0 if ongoing else 100)
-            self.progress.setValue(percent)
+        if self.cancelled.is_set() or not self.busy:
+            return
+        if message == 'Checking installed processing packages':
+            self.title.setText('Checking installed tools')
+        elif message.startswith(('Downloading', 'Installing')):
+            self.title.setText('Setting up play detection')
+        now = monotonic()
+        measured = message in MEASURED_PHASES
+        if message != self.phase:
+            self.phase = message
+            self.phase_started = now
+            self.eta = None
+        self.status.setText(f'{message} · {percent:g}%' if measured else message)
+        self.progress.setRange(0, 100 if measured else 0)
+        if measured:
+            self.progress.setValue(int(percent))
+            self.last_progress = now
+            duration = now - self.phase_started
+            self.eta = (now + duration * (100 - percent) / percent
+                        if duration >= 0.75 and 0 < percent < 100 else None)
+        self.refresh_time()
+
+    def refresh_time(self):
+        now = monotonic()
+        self.elapsed.setText(f'Elapsed: {time_left(int(now - self.started))}')
+        if self.cancelled.is_set() or self.phase not in MEASURED_PHASES:
+            self.estimate.clear()
+        elif now - self.last_progress > 30:
+            self.estimate.setText('Waiting for progress…')
+        elif self.eta and self.eta > now:
+            self.estimate.setText(f'About {time_left(self.eta - now)} left in this step')
+        elif self.progress.value() < 100:
+            self.estimate.setText('Estimating time…')
+        else:
+            self.estimate.clear()
 
     def complete(self, ready):
         self.busy = False
+        self.clock.stop()
+        self.estimate.clear()
         if self.cancelled.is_set():
             super().reject()
             return
@@ -114,9 +164,13 @@ class RuntimeSetupDialog(QDialog):
 
     def failed(self, message):
         self.busy = False
+        self.clock.stop()
+        self.estimate.clear()
         if self.cancelled.is_set():
             super().reject()
             return
+        self.progress.setRange(0, 100)
+        self.progress.reset()
         self.title.setText('Play detection is not ready')
         self.status.setText(message + '\nYou can retry or use review and export without detection.')
         self.retry.setText('Repair and retry')
@@ -126,6 +180,7 @@ class RuntimeSetupDialog(QDialog):
     def reject(self):
         if self.busy:
             self.cancelled.set()
+            self.estimate.clear()
             self.status.setText('Stopping setup…')
             self.skip.setEnabled(False)
         else:
