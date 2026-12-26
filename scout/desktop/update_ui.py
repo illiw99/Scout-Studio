@@ -23,7 +23,9 @@ def cache_folder():
 
 
 def time_left(seconds):
-    minutes, seconds = divmod(ceil(seconds), 60)
+    # Subtracting monotonic timestamps can leave a tiny fractional remainder
+    # at an exact second. Drop sub-millisecond noise before rounding up.
+    minutes, seconds = divmod(ceil(round(seconds, 3)), 60)
     if minutes >= 60:
         return f'{minutes // 60} h {minutes % 60} min'
     if minutes:

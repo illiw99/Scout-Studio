@@ -140,7 +140,7 @@ class RuntimeSetupDialog(QDialog):
 
     def refresh_time(self):
         now = monotonic()
-        self.elapsed.setText(f'Elapsed: {time_left(int(now - self.started))}')
+        self.elapsed.setText(f'Elapsed: {time_left(int(round(now - self.started, 3)))}')
         if self.cancelled.is_set() or self.phase not in MEASURED_PHASES:
             self.estimate.clear()
         elif now - self.last_progress > 30:

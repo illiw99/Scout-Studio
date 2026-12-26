@@ -119,6 +119,7 @@ _dispose_smoke_setup(dialog, app)
         self.wait_for(lambda: dialog.busy)
         try:
             with patch('scout.desktop.runtime_setup.monotonic') as clock:
+                dialog.started = 23.123456789
                 clock.return_value = dialog.started
                 dialog.report_progress('Downloading package batch', 0)
                 clock.return_value += 10
