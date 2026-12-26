@@ -5,6 +5,15 @@ implementation and validation history.
 
 ## Unreleased
 
+## 1.0.7 — 2026-12-26
+
+- Open **Help → About Scout Studio** to see the running version, platform,
+  Qt version and update status without initiating a network request.
+- Fit setup, update, import, export and editing dialogs to their contents.
+  Keep long messages accessible by scrolling on smaller displays.
+- Show percentages outside progress bars and keep time fields and save
+  prompts readable at larger display scales.
+
 ## 1.0.6 — 2026-12-26
 
 - Start detection setup only when needed, not every time Studio opens. Use
