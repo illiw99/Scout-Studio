@@ -17,6 +17,11 @@ Select the version notice in the status bar, then choose:
   read-only application folders or computers without the required system tools.
 - **Later** to keep working without downloading anything.
 
+The download window shows the percentage, transferred and total MB, recent
+speed and estimated download time remaining. It waits for a speed sample and
+clears the estimate if data stops arriving. Verification and installation are
+not included in that estimate. A cached installer goes straight to verification.
+
 The new installer cannot change how an older copy of Studio updates itself.
 Versions 1.0.3 and 1.0.4 can download and verify an update but you still need
 to run that installer once. Versions through 1.0.2 require a manual download

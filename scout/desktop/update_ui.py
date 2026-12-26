@@ -1,11 +1,14 @@
 """Non-blocking update discovery and explicit install consent for Studio."""
+from collections import deque
+from math import ceil
 from pathlib import Path
+from time import monotonic
 import sys
 from threading import Event, Thread
 
-from PySide6.QtCore import QObject, QStandardPaths, QUrl, Qt, Signal
+from PySide6.QtCore import QObject, QStandardPaths, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressDialog,
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar,
                                QPushButton, QVBoxLayout)
 
 from scout import __version__, updates
@@ -17,6 +20,106 @@ def cache_folder():
     if not location:
         raise ValueError('No local cache folder is available for updates.')
     return Path(location) / 'updates'
+
+
+def time_left(seconds):
+    minutes, seconds = divmod(ceil(seconds), 60)
+    if minutes >= 60:
+        return f'{minutes // 60} h {minutes % 60} min'
+    if minutes:
+        return f'{minutes} min {seconds} s'
+    return f'{seconds} s'
+
+
+class DownloadDialog(QDialog):
+    # Python integers also cover packages larger than a signed Qt int.
+    received = Signal(object, float)
+
+    def __init__(self, parent, update, restart):
+        super().__init__(parent)
+        self.total = update.size
+        self.samples = deque()
+        self.cancelled = Event()
+        self.setWindowTitle(f'Scout Studio {update.version}')
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+        self.setMinimumWidth(490)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(12)
+        self.stage = QLabel('Preparing update…')
+        self.stage.setObjectName('title')
+        layout.addWidget(self.stage)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setAccessibleName('Download progress')
+        self.bar.setRange(0, 0)
+        self.bar.setFixedHeight(8)
+        layout.addWidget(self.bar)
+        row = QHBoxLayout()
+        self.amount = QLabel(f'{self.total / 1e6:.1f} MB')
+        self.estimate = QLabel()
+        self.estimate.setObjectName('instruction')
+        row.addWidget(self.amount)
+        row.addStretch()
+        row.addWidget(self.estimate)
+        layout.addLayout(row)
+        self.rate = QLabel('Checking for a saved installer and connecting if needed…')
+        self.rate.setObjectName('muted')
+        layout.addWidget(self.rate)
+        next_step = QLabel('After verification, Scout will close, install the update and restart.'
+                           if restart else 'After verification, Scout will open the installer folder.')
+        next_step.setWordWrap(True)
+        layout.addWidget(next_step)
+        self.cancel = QPushButton('Cancel')
+        self.cancel.clicked.connect(self.reject)
+        layout.addWidget(self.cancel, alignment=Qt.AlignmentFlag.AlignRight)
+        self.stall = QTimer(self)
+        self.stall.setSingleShot(True)
+        self.stall.timeout.connect(self.waiting)
+        self.received.connect(self.record)
+
+    def reject(self):
+        self.cancelled.set()
+        self.stall.stop()
+        self.cancel.setEnabled(False)
+        self.stage.setText('Cancelling update…')
+        self.rate.clear()
+        self.estimate.clear()
+
+    def waiting(self):
+        self.samples.clear()
+        self.rate.setText('Waiting for data…')
+        self.estimate.clear()
+
+    def record(self, count, now):
+        if self.cancelled.is_set():
+            return
+        if count == self.total:
+            self.stall.stop()
+            self.stage.setText('Verifying installer…')
+            self.bar.setRange(0, 0)
+            self.amount.setText(f'{self.total / 1e6:.1f} MB')
+            self.rate.setText('Checking the file against the published checksum.')
+            self.estimate.clear()
+            return
+        self.stall.start(6000)
+        self.stage.setText('Downloading Scout Studio')
+        percent = count * 100 // self.total
+        self.bar.setRange(0, 100)
+        self.bar.setValue(percent)
+        self.amount.setText(f'{percent}%  ·  {count / 1e6:.1f} / {self.total / 1e6:.1f} MB')
+        self.samples.append((now, count))
+        # Smooth network bursts without counting connection time or old stalls.
+        while len(self.samples) > 2 and self.samples[1][0] <= now - 8:
+            self.samples.popleft()
+        start, previous = self.samples[0]
+        if now - start < 0.75 or count <= previous:
+            self.rate.setText('Measuring download speed…')
+            self.estimate.clear()
+            return
+        speed = (count - previous) / (now - start)
+        self.rate.setText(f'{speed / 1e6:.1f} MB/s' if speed >= 100000 else f'{speed / 1000:.1f} kB/s')
+        self.estimate.setText(f'About {time_left((self.total - count) / speed)} left')
 
 
 class UpdateController(QObject):
@@ -120,7 +223,7 @@ class UpdateController(QObject):
         download = QPushButton('Download only')
         download.clicked.connect(prompt.accept)
         buttons.addWidget(download)
-        size = f'{update.size / 1024**2:.0f} MB'
+        size = f'{update.size / 1e6:.0f} MB'
         if upgrade.supported_installation():
             text = f'Scout will verify the {size} download, close, install the update and reopen your library.'
             if sys.platform == 'linux':
@@ -145,23 +248,18 @@ class UpdateController(QObject):
         self.downloading = True
         self.action.setEnabled(False)
         self.notice.setEnabled(False)
-        cancelled = Event()
-        dialog = QProgressDialog('Downloading and verifying Scout Studio…', 'Cancel', 0, 100, self.window)
-        dialog.setWindowModality(Qt.WindowModality.ApplicationModal)
-        dialog.setAutoClose(False)
-        dialog.setAutoReset(False)
-        dialog.canceled.connect(cancelled.set)
+        dialog = DownloadDialog(self.window, update, restart)
 
         def finish():
             self.downloading = False
             self.action.setEnabled(True)
             self.notice.setEnabled(True)
-            dialog.reset()
+            dialog.hide()
             dialog.deleteLater()
 
         def ready(path):
             finish()
-            if cancelled.is_set():
+            if dialog.cancelled.is_set():
                 return
             if restart:
                 self.install(update, path)
@@ -170,14 +268,24 @@ class UpdateController(QObject):
 
         def failed(message):
             finish()
-            if not cancelled.is_set():
+            if not dialog.cancelled.is_set():
                 self.window.show_error(message)
 
-        def transfer(progress):
-            return updates.stage(update, cache_folder(), cancelled=cancelled, progress=progress)
+        def transfer(_progress):
+            # Timestamp in the worker, not when Qt drains its event queue.
+            # Limit paint requests on fast connections without losing phase changes.
+            last = 0.0
 
-        task = self.window.task(transfer, ready, failed)
-        task.signals.progress.connect(dialog.setValue)
+            def report(count):
+                nonlocal last
+                now = monotonic()
+                if count in (0, update.size) or now - last >= 0.2:
+                    dialog.received.emit(count, now)
+                    last = now
+
+            return updates.stage(update, cache_folder(), cancelled=dialog.cancelled, transferred=report)
+
+        self.window.task(transfer, ready, failed)
         dialog.show()
 
     def reveal(self, path):

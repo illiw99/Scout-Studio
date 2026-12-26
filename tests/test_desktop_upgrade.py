@@ -170,6 +170,39 @@ class UpdateUiTests(unittest.TestCase):
         self.ui = self.window.updater
         self.addCleanup(self.window.close)
 
+    def test_download_display_tracks_speed_stalls_verification_and_cancellation(self):
+        from dataclasses import replace
+        from scout.desktop.update_ui import DownloadDialog
+        update = replace(candidate(), size=200_000_000)
+        dialog = DownloadDialog(self.window, update, restart=True)
+        dialog.show()
+        dialog.record(0, 0)
+        dialog.record(1_000_000, .1)
+        self.assertFalse(dialog.estimate.text())
+        dialog.record(64_000_000, 7.6)
+        dialog.record(128_000_000, 15.2)
+        self.assertEqual(dialog.bar.value(), 64)
+        self.assertIn('128.0 / 200.0 MB', dialog.amount.text())
+        self.assertEqual(dialog.rate.text(), '8.4 MB/s')
+        self.assertEqual(dialog.estimate.text(), 'About 9 s left')
+        dialog.stall.timeout.emit()
+        self.assertFalse(dialog.estimate.text())
+        self.assertNotIn('MB/s', dialog.rate.text())
+        dialog.record(130_000_000, 25)
+        self.assertFalse(dialog.estimate.text())
+        dialog.record(131_000_000, 26)
+        self.assertEqual(dialog.estimate.text(), 'About 1 min 9 s left')
+        dialog.record(update.size, 27)
+        self.assertFalse(dialog.estimate.text())
+        self.assertFalse(dialog.stall.isActive())
+        self.assertIn('Verifying', dialog.stage.text())
+        dialog.cancel.click()
+        self.assertTrue(dialog.cancelled.is_set())
+        dialog.record(update.size, 28)
+        self.assertIn('Cancelling', dialog.stage.text())
+        dialog.hide()
+        dialog.deleteLater()
+
     def test_background_check_is_quiet_optional_and_nonblocking(self):
         self.ui.automatic.setVisible(True)
         self.ui.automatic.setChecked(False)

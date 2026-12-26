@@ -148,8 +148,12 @@ def check(current, *, target=None, repository=REPOSITORY, read=None):
                   f'https://github.com/{repository}/releases/tag/{tag}', candidate.get('signing', 'not-configured'))
 
 
-def stage(update, root, *, cancelled=None, progress=None, open_url=None):
-    """Download into a private temporary file; publish only verified bytes."""
+def stage(update, root, *, cancelled=None, progress=None, transferred=None, open_url=None):
+    """Publish only verified bytes. Report exact transfer counts separately from percent.
+
+    Zero marks an open response. The full size means the bytes are local and
+    being verified, including when reusing an existing installer.
+    """
     version(update.version)
     if (Path(update.filename).name != update.filename or '/' in update.filename or '\\' in update.filename
             or not re.fullmatch(r'[A-Za-z0-9._-]+', update.filename)
@@ -164,24 +168,31 @@ def stage(update, root, *, cancelled=None, progress=None, open_url=None):
     destination = root / update.filename
     if destination.is_symlink():
         raise ValueError('Staged update must not be a link')
-    if destination.exists():
-        from .model_packs import sha
-        if destination.stat().st_size == update.size and sha(destination) == update.sha256:
-            return destination
-        raise ValueError('Existing staged installer does not match; choose another staging folder')
+
     def check_cancelled():
         if cancelled is not None and cancelled.is_set():
             raise RuntimeError('Update download cancelled')
+
+    check_cancelled()
+    if destination.exists():
+        from .model_packs import sha
+        if transferred:
+            transferred(update.size)
+        if destination.stat().st_size == update.size and sha(destination) == update.sha256:
+            check_cancelled()
+            return destination
+        raise ValueError('Existing staged installer does not match; choose another staging folder')
     temporary = None
     try:
-        check_cancelled()
         with tempfile.NamedTemporaryFile('wb', prefix='.download-', dir=root, delete=False) as output:
             temporary = Path(output.name)
             digest, size = hashlib.sha256(), 0
             with (open_url or _open)(update.url) as response:
+                if transferred:
+                    transferred(0)
                 while True:
                     check_cancelled()
-                    block = response.read(1024 * 1024)
+                    block = response.read(64 * 1024)
                     if not block:
                         break
                     size += len(block)
@@ -189,6 +200,8 @@ def stage(update, root, *, cancelled=None, progress=None, open_url=None):
                         raise ValueError('Installer download exceeds its expected size')
                     digest.update(block)
                     output.write(block)
+                    if transferred:
+                        transferred(size)
                     if progress:
                         progress(int(size * 100 / update.size))
             output.flush()

@@ -60,6 +60,26 @@ class UpdateTests(unittest.TestCase):
             release['body']=body
             with self.assertRaises(ValueError):check('1.0.0',target='linux-x86_64',read=read)
 
+    def test_exact_byte_progress_and_cached_verification(self):
+        from dataclasses import replace
+        read, _, _, _, _ = self.metadata()
+        data = b'x' * 200003
+        update = replace(check('1.0.0', target='linux-x86_64', read=read),
+                         size=len(data), sha256=hashlib.sha256(data).hexdigest())
+        with tempfile.TemporaryDirectory() as directory:
+            received, percentages = [], []
+            path = stage(update, directory, open_url=lambda _: io.BytesIO(data),
+                         transferred=received.append, progress=percentages.append)
+            self.assertEqual(received[0], 0)
+            self.assertEqual(received[-1], len(data))
+            self.assertGreater(len(received), 2)
+            self.assertEqual(received, sorted(set(received)))
+            self.assertEqual(percentages, [n * 100 // len(data) for n in received[1:]])
+            received.clear()
+            self.assertEqual(stage(update, directory, transferred=received.append,
+                                   open_url=lambda _: self.fail('unexpected download')), path)
+            self.assertEqual(received, [len(data)])
+
     def test_corruption_cancellation_and_oversize_leave_no_installer(self):
         read, _, _, _, data = self.metadata()
         update = check('1.0.0', target='linux-x86_64', read=read)
