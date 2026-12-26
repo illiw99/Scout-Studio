@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, QPointF, QRectF, QRunnable, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QWidget, QSlider, QStyle
+from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QLabel, QWidget, QSlider, QStyle
 from .theme import active_colors
 
 
@@ -24,6 +24,45 @@ class Task(QRunnable):
             self.signals.done.emit(self.fn(self.signals.progress.emit))
         except (Exception, SystemExit) as exc:
             self.signals.error.emit(str(exc))
+
+
+class MatchTitle(QLabel):
+    """Keep the original title available for accessibility and the tooltip."""
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        rect = self.contentsRect()
+        text = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, rect.width())
+        painter.setPen(self.palette().windowText().color())
+        painter.drawText(rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+
+
+class TransportBar(QFrame):
+    """Give the clock and seek slider their own row when both side panels are open."""
+    def __init__(self, slider, clock):
+        super().__init__()
+        self.setObjectName('transportBar')
+        self.rows = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self.rows.setContentsMargins(5, 4, 5, 4)
+        self.rows.setSpacing(8)
+        self.buttons = QHBoxLayout()
+        self.buttons.setSpacing(2)
+        self.rows.addLayout(self.buttons)
+        seek = QHBoxLayout()
+        seek.setSpacing(8)
+        seek.addWidget(slider, 1)
+        seek.addWidget(clock)
+        self.rows.addLayout(seek, 1)
+        self.clock = clock
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # Allow enough room to scrub even at the full timestamp precision.
+        seek_width = self.clock.sizeHint().width() + 120
+        narrow = self.width() < self.buttons.minimumSize().width() + seek_width
+        direction = QBoxLayout.Direction.TopToBottom if narrow else QBoxLayout.Direction.LeftToRight
+        if self.rows.direction() != direction:
+            self.rows.setDirection(direction)
+            self.rows.setSpacing(4 if narrow else 8)
 
 
 class SeekSlider(QSlider):

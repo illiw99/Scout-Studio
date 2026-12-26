@@ -24,9 +24,11 @@ class ExportOptions(QWidget):
         self.setObjectName('clipExport')
         layout = QVBoxLayout(self)
         if compact:
-            layout.setContentsMargins(0, 6, 0, 0)
+            layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(5)
-        if not compact:
+        else:
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(10)
             title = QLabel('Export clips')
             title.setObjectName('title')
             layout.addWidget(title)
@@ -196,6 +198,8 @@ class ExportDialog(QDialog):
         self.setWindowTitle('Export clips')
         self.setMinimumWidth(520)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(16)
         self.content = ExportOptions(match, plays, destination, settings, self,
                                      pre_play=pre_play, post_play=post_play)
         layout.addWidget(self.content)

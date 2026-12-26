@@ -33,7 +33,7 @@ switches themes with a dialog open.
 | Text / muted | `#F1F4FB` / `#B0BCD0` | `#142039` / `#52617A` | Headings and content / help and metadata |
 | Primary / label | `#B4C5FF` / `#101C43` | `#354FA8` / `#FFFFFF` | Main action within a task |
 | Accent / selected | `#BAC8FF` / `#29375A` | `#33499E` / `#DFE7FF` | Selected list text / fill |
-| Focus | `#91AAFF` | `#465FB7` | Keyboard outline and active tab underline |
+| Focus | `#91AAFF` | `#465FB7` | Keyboard outline and active tab border |
 | Cursor | `#FFCF56` | `#926000` | Playhead and temporary range |
 | Danger | `#FFAAA6` | `#A52626` | Validation and destructive actions, with explicit text |
 
@@ -54,7 +54,9 @@ lines in either theme. Keep video letterboxing black.
   horizontally, 18–24 px for roomy dialog interiors and 7–8 px control radii.
   Do not add a separate card around each instruction.
 - At 980 × 620, keep transport, clip settings and confirmation actions reachable.
-  Give extra width to video, not the inspector. Preserve aspect ratio. Elide long
+  Align the two tabs above their page-specific controls. Wrap the seek bar
+  and clock below playback controls when space is tight. Keep errors outside
+  scrollable forms. Give extra width to video, not the inspector. Preserve aspect ratio. Elide long
   names in lists and make their full text available on hover.
 - Use the existing [icon set](../scout/desktop/icons.py) and
   [form controls](../scout/desktop/form_controls.py). Give icon buttons a verb-led

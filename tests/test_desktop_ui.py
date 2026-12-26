@@ -107,6 +107,45 @@ class DesktopIntegrationTests(unittest.TestCase):
                 studio.close()
                 studio.pool.waitForDone()
 
+    def test_compact_review_keeps_clock_and_validation_visible_with_library(self):
+        from PySide6.QtCore import QPoint, QSettings
+        from scout.desktop.app import Studio
+        from scout.desktop.bundle import _dispose_smoke_window
+        from scout.groundtruth import Marked, to_plays
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings = QSettings(str(root / 'preferences.ini'), QSettings.Format.IniFormat)
+            studio = Studio(root, settings=settings)
+            try:
+                studio.resize(980, 620)
+                studio.show()
+                studio.rows = [{'name': 'Demo'}]
+                studio.data = dict(clips=[object()], review=root/'review.mlt', regions=[None], plays=[])
+                studio.tab_changed(0)
+                self.app.processEvents()
+                tabs = studio.tabs.tabBar()
+                field_top = tabs.mapTo(studio, QPoint()).y()
+                studio.tabs.setCurrentIndex(1)
+                studio.toggle_library()
+                studio.play_time.setText('01:17:53.02 / 02:15:27')
+                studio.export_options.plays = to_plays([Marked(1, 0., 2.)])
+                studio.export_options.pattern.setText('bad/<N>')
+                self.app.processEvents()
+                self.assertEqual(tabs.mapTo(studio, QPoint()).y(), field_top)
+                self.assertTrue(studio.sidebar.isVisible())
+                self.assertGreaterEqual(studio.play_time.width(), studio.play_time.sizeHint().width())
+                self.assertGreater(studio.play_slider.width(), 80)
+                error = studio.export_options.error
+                self.assertTrue(error.isVisible())
+                self.assertGreater(error.y(), studio.export_scroll.geometry().bottom())
+                self.assertGreaterEqual(error.height(), error.heightForWidth(error.width()))
+                studio.resize(1440, 900)
+                self.app.processEvents()
+                self.assertGreater(studio.play_slider.width(), 200)
+            finally:
+                _dispose_smoke_window(studio, self.app)
+
     def test_index_import_preserves_dirty_editor_without_scanning_games(self):
         from types import SimpleNamespace
         from unittest.mock import Mock

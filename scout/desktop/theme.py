@@ -30,7 +30,7 @@ QFrame#card { background: $surface; border: 1px solid $border; border-radius: 14
 QFrame#summary { background: $surface; border: 1px solid $border; border-radius: 8px; }
 QLabel#summaryValue { font-size: 18px; font-weight: 700; color: $accent; }
 QSplitter#reviewWorkspace { background: transparent; border: none; }
-QSplitter#reviewWorkspace::handle { background: transparent; width: 6px; }
+QSplitter#reviewWorkspace::handle { background: transparent; width: 8px; }
 QSplitter#reviewWorkspace::handle:hover { background: $focus; }
 QWidget#playerPanel { background: transparent; }
 QFrame#inspector, QFrame#transportBar { background: $surface; border: 1px solid $border; border-radius: 8px; }
@@ -91,10 +91,10 @@ QPushButton#queueCancel:disabled { color: $muted; }
 QListWidget#queueJobs { background: $input; border: 1px solid $border; border-radius: 8px; }
 QListWidget#queueJobs::item { padding: 8px 10px; margin: 1px 3px; }
 QTabWidget::pane { border: none; }
-QTabBar::tab { background: transparent; color: $muted; padding: 9px 16px; font-weight: 600; border-bottom: 2px solid $border; }
+QTabBar::tab { min-width: 126px; background: $surface; color: $muted; padding: 8px 12px; font-weight: 600; border-radius: 6px; margin-right: 6px; border: 1px solid $border; }
 QTabBar::tab:hover { color: $text; background: $raised; }
 QTabBar::tab:disabled { color: $muted; }
-QTabBar::tab:selected { color: $accent; border-bottom: 2px solid $focus; }
+QTabBar::tab:selected { color: $accent; background: $selected; border-color: $focus; }
 QProgressBar { background: $border; border: none; border-radius: 4px; height: 7px; text-align: center; }
 QProgressBar::chunk { background: $focus; border-radius: 4px; }
 QSlider::groove:horizontal { height: 4px; background: $border; border-radius: 2px; }
@@ -105,6 +105,7 @@ QScrollBar:vertical { background: $bg; width: 8px; }
 QScrollBar::handle:vertical { background: $border; border-radius: 4px; min-height: 24px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar:horizontal { background: $bg; height: 14px; }
+QScrollBar::handle:horizontal:disabled { background: $border; }
 QScrollBar::handle:horizontal { background: $focus; border-radius: 5px; min-width: 30px; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 QMenu { background: $surface; color: $text; border: 1px solid $border; border-radius: 6px; padding: 4px; }
@@ -124,7 +125,7 @@ QPushButton:focus, QPushButton#queueControl:focus, QPushButton#queueCancel:focus
 QPushButton#transportPlay:focus, QPushButton#primary:focus { border: 2px solid $focus; }
 QPushButton#primary:focus, QPushButton#transportPlay:focus { border-color: $primary_text; }
 QSlider::handle:horizontal:focus { border: 2px solid $text; }
-QTabBar::tab:selected:focus { background: $selected; }
+QTabBar::tab:selected:focus { border-color: $accent; }
 QDialogButtonBox QPushButton { min-width: 75px; }
 ''')
 
