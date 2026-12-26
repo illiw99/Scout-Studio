@@ -107,6 +107,32 @@ class DesktopIntegrationTests(unittest.TestCase):
                 studio.close()
                 studio.pool.waitForDone()
 
+    def test_closed_window_stops_receiving_other_widgets_events_until_reopened(self):
+        from PySide6.QtCore import QEvent, QSettings
+        from PySide6.QtWidgets import QListWidget
+        from scout.desktop.app import Studio
+        from scout.desktop.bundle import _dispose_smoke_window
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings = QSettings(str(root / 'preferences.ini'), QSettings.Format.IniFormat)
+            studio = Studio(root, settings=settings)
+            other = QListWidget()
+            try:
+                for _ in range(3):
+                    studio.show()
+                    self.app.processEvents()
+                    studio.shuttle_hold = True
+                    self.app.sendEvent(other, QEvent(QEvent.Type.WindowDeactivate))
+                    self.assertFalse(studio.shuttle_hold)
+                    self.assertTrue(studio.close())
+                    studio.shuttle_hold = True
+                    self.app.sendEvent(other, QEvent(QEvent.Type.WindowDeactivate))
+                    self.assertTrue(studio.shuttle_hold)
+            finally:
+                other.deleteLater()
+                _dispose_smoke_window(studio, self.app)
+
     def test_compact_review_keeps_clock_and_validation_visible_with_library(self):
         from PySide6.QtCore import QPoint, QSettings
         from scout.desktop.app import Studio

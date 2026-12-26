@@ -165,7 +165,6 @@ class Studio(QMainWindow):
         self.context_hint.setContentsMargins(10, 2, 0, 2)
         self.statusBar().addWidget(self.context_hint, 1)
         self.build_ui()
-        QApplication.instance().installEventFilter(self)
         geometry = self.settings.value('mainWindowGeometry')
         if geometry is not None:
             self.restoreGeometry(geometry)
@@ -478,7 +477,6 @@ class Studio(QMainWindow):
         self.video_widget.setMinimumSize(320, 180)
         self.video_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.video_widget.setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
-        self.video_widget.installEventFilter(self)
         self.video_frame = PlayFrame(self.video_widget)
         self.player_layout.addWidget(self.video_frame, 1)
         self.video_placeholder = QFrame()
@@ -698,7 +696,6 @@ class Studio(QMainWindow):
             shortcut.setProperty('allowTyping', key == 'Ctrl+S')
             shortcut.activated.connect(callback)
             self.review_shortcuts.append(shortcut)
-        QApplication.instance().focusChanged.connect(self.review_focus_changed)
         return page
 
     def queue_tab(self):
@@ -2350,15 +2347,41 @@ class Studio(QMainWindow):
         self.fullscreen_dialog.setWindowTitle(f'Scout Studio · {self.match or "Video"}' + (' · Loading…' if loading else ''))
         self.fullscreen_time.setText(f'{timecode(self.transport.position)} / {timecode(duration)[:8]}')
 
-    def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.KeyRelease and event.key() == Qt.Key.Key_K and not event.isAutoRepeat():
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not event.spontaneous():
+            app = QApplication.instance()
+            app.installEventFilter(self)
+            app.focusChanged.connect(self.review_focus_changed)
+            self.review_focus_changed(None, app.focusWidget())
+
+    def hideEvent(self, event):
+        if not event.spontaneous():
+            app = QApplication.instance()
+            app.removeEventFilter(self)
+            app.focusChanged.disconnect(self.review_focus_changed)
             self.shuttle_hold = False
+        super().hideEvent(event)
+
+    def eventFilter(self, watched, event):
+        # The application filter also sees child destruction. Do not query
+        # focus or pass a dying widget back into Qt for unrelated events.
+        kind = event.type()
+        if kind == QEvent.Type.WindowDeactivate:
+            self.shuttle_hold = False
+        elif kind == QEvent.Type.KeyRelease and event.key() == Qt.Key.Key_K and not event.isAutoRepeat():
+            self.shuttle_hold = False
+        elif kind == QEvent.Type.MouseButtonDblClick and watched is self.video_widget:
+            if event.button() == Qt.MouseButton.LeftButton:
+                self.toggle_fullscreen()
+                return True
+        if kind not in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress):
+            return False
         active = QApplication.activeWindow()
         reviewing = (active is self and self.tabs.currentIndex() == 1) or (
             self.fullscreen_dialog is not None and active is self.fullscreen_dialog)
         typing = isinstance(QApplication.focusWidget(), (QLineEdit, QAbstractSpinBox, QComboBox, QPlainTextEdit))
-        if (reviewing and not typing and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress)
-                and event.modifiers() == Qt.KeyboardModifier.NoModifier
+        if (reviewing and not typing and event.modifiers() == Qt.KeyboardModifier.NoModifier
                 and event.key() in (Qt.Key.Key_J, Qt.Key.Key_K, Qt.Key.Key_L)):
             if event.type() == QEvent.Type.ShortcutOverride:
                 event.accept()
@@ -2372,13 +2395,7 @@ class Studio(QMainWindow):
                 else:
                     self.shuttle(-1 if event.key() == Qt.Key.Key_J else 1)
             return True
-        if event.type() == QEvent.Type.WindowDeactivate:
-            self.shuttle_hold = False
-        if watched is getattr(self, 'video_widget', None) and event.type() == QEvent.Type.MouseButtonDblClick:
-            if event.button() == Qt.MouseButton.LeftButton:
-                self.toggle_fullscreen()
-                return True
-        return super().eventFilter(watched, event)
+        return False
 
     def apply_theme(self):
         self.theme_mode = 'light' if self.theme_mode == 'light' else 'dark'
