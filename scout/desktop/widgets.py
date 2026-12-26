@@ -1,9 +1,12 @@
 """Native field editor and asynchronous work primitives."""
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QPointF, QRectF, QRunnable, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QSize, QPointF, QRectF, QRunnable, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QLabel, QWidget, QSlider, QStyle
+from PySide6.QtWidgets import (
+    QBoxLayout, QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QScrollArea,
+    QSlider, QStyle, QVBoxLayout, QWidget,
+)
 from .theme import active_colors
 
 
@@ -24,6 +27,68 @@ class Task(QRunnable):
             self.signals.done.emit(self.fn(self.signals.progress.emit))
         except (Exception, SystemExit) as exc:
             self.signals.error.emit(str(exc))
+
+
+def available_size(window):
+    """Qt reports logical pixels. Leave space for window-manager decorations."""
+    return window.screen().availableGeometry().size() - QSize(32, 80)
+
+
+class ContentDialog(QDialog):
+    """Fit the form after wrapping at its actual width, including dynamic errors."""
+    def __init__(self, parent, width):
+        super().__init__(parent)
+        self.preferred_width = width
+        self.scroll = QScrollArea()
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.panel = QWidget()
+        self.body = QVBoxLayout(self.panel)
+        self.body.setContentsMargins(20, 20, 20, 20)
+        self.body.setSpacing(12)
+        self.scroll.setWidget(self.panel)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(self.scroll)
+        self.panel.installEventFilter(self)
+
+    def fit_content(self):
+        available = available_size(self)
+        minimum = self.body.minimumSize()
+        width = max(minimum.width(), min(self.preferred_width, available.width()))
+        height = self.body.totalHeightForWidth(width)
+        if height < 0:
+            height = self.body.sizeHint().height()
+        # Reserve scrollbar space before wrapping again, otherwise a vertical
+        # scrollbar can force a second, unnecessary horizontal scrollbar.
+        extent = self.scroll.verticalScrollBar().sizeHint().width()
+        if height > available.height():
+            width = max(minimum.width(), min(width, available.width() - extent))
+            height = max(height, self.body.totalHeightForWidth(width))
+        height = max(minimum.height(), height)
+        self.panel.setFixedSize(width, height)
+        if height > available.height():
+            width += extent
+        if width > available.width():
+            height += self.scroll.horizontalScrollBar().sizeHint().height()
+        self.setFixedSize(QSize(width, height).boundedTo(available))
+
+    def showEvent(self, event):
+        self.fit_content()
+        super().showEvent(event)
+
+    def eventFilter(self, watched, event):
+        if watched is self.panel and event.type() == QEvent.Type.LayoutRequest and self.isVisible():
+            self.fit_content()
+        return False
+
+
+class ProgressBar(QProgressBar):
+    """A thin track never has room for text. Place status in a separate label."""
+    def __init__(self, name):
+        super().__init__()
+        self.setAccessibleName(name)
+        self.setTextVisible(False)
+        self.setFixedHeight(8)
 
 
 class MatchTitle(QLabel):

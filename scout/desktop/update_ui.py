@@ -8,11 +8,11 @@ from threading import Event, Thread
 
 from PySide6.QtCore import QObject, QStandardPaths, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar,
-                               QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton
 
 from scout import __version__, updates
 from . import upgrade
+from .widgets import ContentDialog, ProgressBar
 
 
 def cache_folder():
@@ -33,29 +33,25 @@ def time_left(seconds):
     return f'{seconds} s'
 
 
-class DownloadDialog(QDialog):
+class DownloadDialog(ContentDialog):
     # Python integers also cover packages larger than a signed Qt int.
     received = Signal(object, float)
 
     def __init__(self, parent, update, restart):
-        super().__init__(parent)
+        super().__init__(parent, 510)
         self.total = update.size
         self.samples = deque()
         self.cancelled = Event()
         self.setWindowTitle(f'Scout Studio {update.version}')
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
-        self.setMinimumWidth(490)
-        layout = QVBoxLayout(self)
+        layout = self.body
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(12)
         self.stage = QLabel('Preparing update…')
         self.stage.setObjectName('title')
         layout.addWidget(self.stage)
-        self.bar = QProgressBar()
-        self.bar.setTextVisible(False)
-        self.bar.setAccessibleName('Download progress')
+        self.bar = ProgressBar('Download progress')
         self.bar.setRange(0, 0)
-        self.bar.setFixedHeight(8)
         layout.addWidget(self.bar)
         row = QHBoxLayout()
         self.amount = QLabel(f'{self.total / 1e6:.1f} MB')
@@ -67,6 +63,7 @@ class DownloadDialog(QDialog):
         layout.addLayout(row)
         self.rate = QLabel('Checking for a saved installer and connecting if needed…')
         self.rate.setObjectName('muted')
+        self.rate.setWordWrap(True)
         layout.addWidget(self.rate)
         next_step = QLabel('After verification, Scout will close, install the update and restart.'
                            if restart else 'After verification, Scout will open the installer folder.')
@@ -203,10 +200,9 @@ class UpdateController(QObject):
         update = self.available
         if not update or self.downloading or self.checking:
             return
-        prompt = QDialog(self.window)
+        prompt = ContentDialog(self.window, 520)
         prompt.setWindowTitle('Scout Studio update')
-        prompt.setMinimumWidth(490)
-        layout = QVBoxLayout(prompt)
+        layout = prompt.body
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(14)
         title = QLabel(f'Scout Studio {update.version} is available')

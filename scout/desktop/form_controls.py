@@ -1,7 +1,8 @@
 """Native form behavior with Studio's vector indicators instead of platform chrome."""
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QVBoxLayout, QAbstractSpinBox, QComboBox, QDoubleSpinBox, QLabel, QListView, QToolButton
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QAbstractSpinBox, QComboBox, QDoubleSpinBox, QLabel, QListView, QToolButton
 from .icons import icon
+from .widgets import ContentDialog
 from .theme import active_colors
 
 
@@ -83,12 +84,13 @@ class ChevronSpinBox(QDoubleSpinBox):
 
 def choose_item(parent, title, prompt, items):
     """A themed equivalent of the noneditable single-choice input dialog."""
-    dialog = QDialog(parent)
+    dialog = ContentDialog(parent, 440)
     dialog.setWindowTitle(title)
-    dialog.setMinimumWidth(360)
-    layout = QVBoxLayout(dialog)
+    layout = dialog.body
     caption = QLabel(prompt)
+    caption.setWordWrap(True)
     choice = ChevronComboBox()
+    choice.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
     choice.addItems(items)
     choice.setAccessibleName(prompt)
     caption.setBuddy(choice)

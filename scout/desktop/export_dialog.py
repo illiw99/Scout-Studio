@@ -1,13 +1,14 @@
 """Shared clip naming and padding controls for the sidebar and export dialog."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit,
+    QComboBox, QDialogButtonBox, QFormLayout, QLabel, QLineEdit,
     QVBoxLayout, QHBoxLayout, QSizePolicy, QWidget,
 )
 
 from scout.clip_names import pattern_names
 from scout.cut import name_for
 from .icons import SymbolLabel
+from .widgets import ContentDialog
 from .form_controls import ChevronComboBox, ChevronSpinBox
 
 
@@ -23,12 +24,9 @@ class ExportOptions(QWidget):
         self.valid = False
         self.setObjectName('clipExport')
         layout = QVBoxLayout(self)
-        if compact:
-            layout.setContentsMargins(0, 0, 0, 0)
-            layout.setSpacing(5)
-        else:
-            layout.setContentsMargins(0, 0, 0, 0)
-            layout.setSpacing(10)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(5 if compact else 10)
+        if not compact:
             title = QLabel('Export clips')
             title.setObjectName('title')
             layout.addWidget(title)
@@ -77,12 +75,12 @@ class ExportOptions(QWidget):
             field.addWidget(widget, 1)
             column.addLayout(field)
             pair.addLayout(column, 1)
-        form.addRow(padding)
+        layout.addWidget(padding)
         if not compact:
             padding_hint = QLabel('Extra time applies to every clip. It does not move your saved play markers.')
             padding_hint.setWordWrap(True)
             padding_hint.setObjectName('muted')
-            form.addRow(padding_hint)
+            layout.addWidget(padding_hint)
         self.style = ChevronComboBox()
         self.style.addItems(['Numbered filename pattern', 'Original play number and time'])
         if compact:
@@ -96,14 +94,14 @@ class ExportOptions(QWidget):
         self.pattern.setAccessibleName('File name pattern')
         self.pattern.setPlaceholderText('Saints_<N>_offense')
         form.addRow('Pattern', self.pattern)
+        layout.addLayout(form)
         self.example = None
         if not compact:
             self.example = QLabel()
             self.example.setTextFormat(Qt.TextFormat.PlainText)
             self.example.setObjectName('muted')
             self.example.setWordWrap(True)
-            form.addRow(self.example)
-        layout.addLayout(form)
+            layout.addWidget(self.example)
         self.error = QLabel()
         self.error.setWordWrap(True)
         self.error.setObjectName('error')
@@ -113,6 +111,7 @@ class ExportOptions(QWidget):
             heading.setObjectName('instruction')
             layout.addWidget(heading)
         destination_label = QLabel(str(destination))
+        destination_label.setTextFormat(Qt.TextFormat.PlainText)
         destination_label.setWordWrap(True)
         destination_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         destination_label.setObjectName('muted')
@@ -192,12 +191,11 @@ class ExportOptions(QWidget):
         self.refresh(notify=False)
 
 
-class ExportDialog(QDialog):
+class ExportDialog(ContentDialog):
     def __init__(self, match, plays, destination, settings, parent=None, *, pre_play=0., post_play=0.):
-        super().__init__(parent)
+        super().__init__(parent, 550)
         self.setWindowTitle('Export clips')
-        self.setMinimumWidth(520)
-        layout = QVBoxLayout(self)
+        layout = self.body
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(16)
         self.content = ExportOptions(match, plays, destination, settings, self,

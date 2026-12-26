@@ -257,7 +257,7 @@ class UpdateUiTests(unittest.TestCase):
     def test_pending_work_and_cancelled_save_veto_install(self):
         from PySide6.QtWidgets import QMessageBox
         with patch.object(upgrade, 'launch') as launch, patch.object(QMessageBox, 'information'), \
-             patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Cancel):
+             patch.object(self.window, 'confirm_save', return_value=QMessageBox.StandardButton.Cancel):
             self.window.jobs.pending.append(('Match', 'cut'))
             self.ui.install(candidate(), Path('fixture'))
             self.window.jobs.pending.clear()

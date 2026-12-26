@@ -107,6 +107,39 @@ class DesktopIntegrationTests(unittest.TestCase):
                 studio.close()
                 studio.pool.waitForDone()
 
+    def test_progress_and_save_controls_remain_readable(self):
+        from PySide6.QtCore import QSettings, QTimer
+        from PySide6.QtWidgets import QMessageBox
+        from scout.desktop.app import Studio
+        from scout.desktop.bundle import _dispose_smoke_window
+        from scout.desktop.widgets import available_size
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings = QSettings(str(root / 'preferences.ini'), QSettings.Format.IniFormat)
+            studio = Studio(root, settings=settings)
+            try:
+                studio.show()
+                studio.import_row.show()
+                studio.import_progress.setValue(13)
+                self.app.processEvents()
+                self.assertLessEqual(studio.height(), available_size(studio).height())
+                self.assertFalse(studio.import_progress.isTextVisible())
+                self.assertFalse(studio.job_progress.isTextVisible())
+                self.assertEqual(studio.import_percent.text(), '13%')
+                self.assertGreaterEqual(studio.import_percent.height(), studio.import_percent.fontMetrics().height())
+                for choice in (QMessageBox.StandardButton.Save, QMessageBox.StandardButton.Cancel,
+                               QMessageBox.StandardButton.Discard):
+                    labels = []
+                    def choose():
+                        box = self.app.activeModalWidget()
+                        labels.append(box.button(QMessageBox.StandardButton.Discard).text())
+                        box.button(choice).click()
+                    QTimer.singleShot(0, choose)
+                    self.assertEqual(studio.confirm_save('Save your field?', 'Save the field before leaving this video?'), choice)
+                    self.assertEqual(labels, ['Discard'])
+            finally:
+                _dispose_smoke_window(studio, self.app)
+
     def test_closed_window_stops_receiving_other_widgets_events_until_reopened(self):
         from PySide6.QtCore import QEvent, QSettings
         from PySide6.QtWidgets import QListWidget
@@ -571,14 +604,14 @@ class DesktopIntegrationTests(unittest.TestCase):
             studio.play_in.setValue(3.3)
             studio.play_out.setValue(3.9)
             from PySide6.QtWidgets import QMessageBox
-            with patch('scout.desktop.app.QMessageBox.question', return_value=QMessageBox.StandardButton.Save):
+            with patch.object(studio, 'confirm_save', return_value=QMessageBox.StandardButton.Save):
                 studio.drag_marker(0, .8, 3.)
             by_name = {p.text: p for p in groundtruth.load(review)}
             self.assertEqual((by_name['Other'].start, by_name['Other'].end), (3.2, 3.8))
             self.assertEqual((by_name['Touchdown'].start, by_name['Touchdown'].end), (.8, 3.9))
             # Moving another play must survive a dirty Save that renumbers it.
             studio.play_in.setValue(3.3)
-            with patch('scout.desktop.app.QMessageBox.question', return_value=QMessageBox.StandardButton.Save):
+            with patch.object(studio, 'confirm_save', return_value=QMessageBox.StandardButton.Save):
                 studio.move_marker(1, -.2)
             by_name = {p.text: p for p in groundtruth.load(review)}
             self.assertAlmostEqual(by_name['Other'].start, 3.)
@@ -589,7 +622,7 @@ class DesktopIntegrationTests(unittest.TestCase):
             studio.plays.setCurrentRow(0)
             # A right-click Save prompt can reorder and renumber the target.
             studio.play_in.setValue(3.3)
-            with patch('scout.desktop.app.QMessageBox.question', return_value=QMessageBox.StandardButton.Save):
+            with patch.object(studio, 'confirm_save', return_value=QMessageBox.StandardButton.Save):
                 studio.show_marker_menu(1, studio.timeline.mapToGlobal(QPoint(40, 50)))
             menu = studio.timeline_menu
             menu.actions()[-1].trigger()
@@ -658,7 +691,7 @@ class DesktopIntegrationTests(unittest.TestCase):
             studio.plays.setCurrentRow(0)
             studio.play_in.setValue(1.2)
             studio.play_out.setValue(2.8)
-            with patch('scout.desktop.app.QMessageBox.question', return_value=QMessageBox.StandardButton.Save):
+            with patch.object(studio, 'confirm_save', return_value=QMessageBox.StandardButton.Save):
                 studio.move_marker(0, .2)
             moved = groundtruth.load(review)[0]
             self.assertAlmostEqual(moved.start, 1.4)
@@ -666,6 +699,8 @@ class DesktopIntegrationTests(unittest.TestCase):
             studio.undo_marker()
             studio.undo_marker()
             self.assertAlmostEqual(groundtruth.load(review)[0].start, 1.)
+            # Exercise the full-size workspace even on a small virtual screen.
+            studio.resize(1520, 980)
             # Real playback automatically enters the next camera file and keeps
             # running past the marker's end through previously unmarked footage.
             studio.tabs.setCurrentIndex(1)

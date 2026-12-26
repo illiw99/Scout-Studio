@@ -141,6 +141,34 @@ _dispose_smoke_setup(dialog, app)
             self.wait_for(lambda: not dialog.busy)
             _dispose_smoke_setup(dialog, self.app)
 
+    def test_setup_fits_wrapped_text_and_retry_buttons_on_small_screens(self):
+        from PySide6.QtCore import QSize
+        from PySide6.QtWidgets import QLabel
+        from scout.desktop.runtime_setup import RuntimeSetupDialog
+        from scout.desktop.bundle import _dispose_smoke_setup
+        class Store:
+            def prepare(self, **kwargs):
+                raise RuntimeError('Package unavailable. ' * 60)
+        with patch('scout.desktop.widgets.available_size', return_value=QSize(500, 300)):
+            dialog = RuntimeSetupDialog(store=Store())
+            dialog.resize(500, 245)
+            dialog.show()
+            self.wait_for(lambda: not dialog.retry.isHidden())
+            self.app.processEvents()
+            try:
+                self.assertEqual(dialog.minimumSize(), dialog.maximumSize())
+                self.assertLessEqual(dialog.height(), 300)
+                self.assertFalse(dialog.progress.isTextVisible())
+                self.assertGreater(dialog.scroll.verticalScrollBar().maximum(), 0)
+                for widget in dialog.findChildren(QLabel):
+                    if widget.wordWrap():
+                        self.assertGreaterEqual(widget.height(), widget.heightForWidth(widget.width()))
+                for button in (dialog.skip, dialog.retry):
+                    self.assertGreaterEqual(button.height(), button.sizeHint().height())
+                    self.assertGreaterEqual(button.width(), button.sizeHint().width())
+            finally:
+                _dispose_smoke_setup(dialog, self.app)
+
     def test_skip_waits_for_worker_cancellation_without_blocking_ui(self):
         from scout.desktop.runtime_setup import RuntimeSetupDialog
         started=Event()

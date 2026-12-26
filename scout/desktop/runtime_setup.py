@@ -2,11 +2,12 @@
 from threading import Event
 from time import monotonic
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Qt, Signal
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton
 
 from scout.processing_runtime import RuntimeStore, active_engine
 from .update_ui import time_left
+from .widgets import ContentDialog, ProgressBar
 
 
 MEASURED_PHASES = {'Downloading setup tools', 'Downloading package batch', 'Installing packages'}
@@ -35,9 +36,9 @@ class SetupTask(QRunnable):
             self.signals.failed.emit(str(exc))
 
 
-class RuntimeSetupDialog(QDialog):
+class RuntimeSetupDialog(ContentDialog):
     def __init__(self, parent=None, *, store=None):
-        super().__init__(parent)
+        super().__init__(parent, 520)
         self.store = store or RuntimeStore()
         self.busy = False
         self.ready_engine = None
@@ -48,8 +49,7 @@ class RuntimeSetupDialog(QDialog):
         self.pool.setMaxThreadCount(1)
         self.cancelled = Event()
         self.setWindowTitle('Set up Scout Studio')
-        self.setMinimumWidth(500)
-        layout = QVBoxLayout(self)
+        layout = self.body
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(14)
         self.title = QLabel('Preparing play detection')
@@ -62,11 +62,10 @@ class RuntimeSetupDialog(QDialog):
         layout.addWidget(explanation)
         self.status = QLabel('Checking your computer…')
         self.status.setWordWrap(True)
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
-        self.progress = QProgressBar()
+        self.progress = ProgressBar('Detection setup progress')
         self.progress.setRange(0, 100)
-        self.progress.setTextVisible(False)
-        self.progress.setAccessibleName('Detection setup progress')
         layout.addWidget(self.progress)
         timing = QHBoxLayout()
         self.elapsed = QLabel()

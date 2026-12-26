@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
-    QProgressBar, QPushButton, QSlider, QSplitter, QTabWidget, QVBoxLayout, QWidget,
+    QPushButton, QSlider, QSplitter, QTabWidget, QVBoxLayout, QWidget,
     QScrollBar, QAbstractSpinBox, QGridLayout, QDockWidget, QMenu, QSizePolicy, QScrollArea, QStackedWidget,
 )
 
@@ -26,7 +26,8 @@ from . import library
 from .jobs import JobQueue
 from .form_controls import ChevronComboBox, ChevronSpinBox, choose_item
 from .theme import STYLE, stylesheet
-from .widgets import FieldCanvas, MatchTitle, Task, SeekSlider, TransportBar
+from .widgets import (ContentDialog, FieldCanvas, MatchTitle, ProgressBar, SeekSlider,
+                      Task, TransportBar, available_size)
 from .review import MatchPlayer, MarkerTimeline, timecode
 from .icons import IconButton
 from .labels import label_for, time_label
@@ -72,13 +73,12 @@ def clock(seconds):
     return f'{seconds//60:02d}:{seconds%60:02d}'
 
 
-class ImportDialog(QDialog):
+class ImportDialog(ContentDialog):
     def __init__(self, names, selected, files, parent):
-        super().__init__(parent)
+        super().__init__(parent, 510)
         self.setWindowTitle('Import footage')
-        self.setMinimumWidth(510)
         self.files = list(files)
-        layout = QVBoxLayout(self)
+        layout = self.body
         layout.setSpacing(16)
         layout.addWidget(label('Copy video files', 'title'))
         hint = label('Choose a match or type a new name. Scout copies the selected files and keeps the originals.', 'muted')
@@ -86,6 +86,7 @@ class ImportDialog(QDialog):
         layout.addWidget(hint)
         self.name = ChevronComboBox()
         self.name.setEditable(True)
+        self.name.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.name.setAccessibleName('Match name')
         self.name.addItems(names)
         self.name.setCurrentText(selected or '')
@@ -93,6 +94,7 @@ class ImportDialog(QDialog):
         layout.addWidget(label('MATCH NAME', 'eyebrow'))
         layout.addWidget(self.name)
         self.summary = label('')
+        self.summary.setTextFormat(Qt.TextFormat.PlainText)
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
         layout.addWidget(button('Choose video files…', self.choose))
@@ -156,8 +158,9 @@ class Studio(QMainWindow):
         self.external_signature = None
         self.jobs = JobQueue(self.root, self)
         self.setWindowTitle('Scout Studio')
-        self.setMinimumSize(980, 620)
-        self.resize(1520, 980)
+        available = available_size(self)
+        self.setMinimumSize(QSize(980, 620).boundedTo(available))
+        self.resize(QSize(1520, 980).boundedTo(available))
         self.setAcceptDrops(True)
         self.setWindowIcon(QIcon(str(application_icon_path())))
         self.shuttle_hold = False
@@ -168,6 +171,8 @@ class Studio(QMainWindow):
         geometry = self.settings.value('mainWindowGeometry')
         if geometry is not None:
             self.restoreGeometry(geometry)
+            if not self.isMaximized():
+                self.resize(self.size().boundedTo(available_size(self)))
         self.focus_button.setChecked(self.focus_mode)
         self.apply_theme()
         self.jobs.output.connect(self.job_output)
@@ -209,7 +214,13 @@ class Studio(QMainWindow):
         from .update_ui import UpdateController
         self.updater = UpdateController(self, help_menu)
         shell = QWidget()
-        self.setCentralWidget(shell)
+        # On small or highly scaled displays let the workspace scroll rather
+        # than squeezing controls below their layout minimums.
+        workspace = QScrollArea()
+        workspace.setFrameShape(QFrame.Shape.NoFrame)
+        workspace.setWidgetResizable(True)
+        workspace.setWidget(shell)
+        self.setCentralWidget(workspace)
         outer = QHBoxLayout(shell)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
@@ -285,10 +296,9 @@ class Studio(QMainWindow):
             self.detection_profile.addItem('Unavailable experimental pipeline',selected_profile)
         self.detection_profile.setCurrentIndex(max(0, self.detection_profile.findData(selected_profile)))
         self.detection_profile.currentIndexChanged.connect(self.detection_profile_changed)
-        self.detection_settings = QDialog(self)
+        self.detection_settings = ContentDialog(self, 460)
         self.detection_settings.setWindowTitle('Detection settings')
-        self.detection_settings.setMinimumWidth(420)
-        detection_layout = QVBoxLayout(self.detection_settings)
+        detection_layout = self.detection_settings.body
         detection_layout.setContentsMargins(24, 24, 24, 24)
         detection_layout.setSpacing(16)
         detection_layout.addWidget(label('Detection settings', 'title'))
@@ -368,9 +378,18 @@ class Studio(QMainWindow):
         empty_layout.addStretch()
         self.workspace_stack.addWidget(self.empty_workspace)
         body.addWidget(self.workspace_stack, 1)
-        self.import_progress = QProgressBar()
-        self.import_progress.setVisible(False)
-        body.addWidget(self.import_progress)
+        self.import_row = QWidget()
+        progress_row = QHBoxLayout(self.import_row)
+        progress_row.setContentsMargins(0, 0, 0, 0)
+        progress_row.setSpacing(12)
+        self.import_progress = ProgressBar('Import progress')
+        self.import_percent = label('0%', 'instruction')
+        self.import_progress.valueChanged.connect(lambda value: self.import_percent.setText(f'{value}%'))
+        progress_row.addWidget(label('Copying videos', 'muted'))
+        progress_row.addWidget(self.import_progress, 1)
+        progress_row.addWidget(self.import_percent)
+        self.import_row.hide()
+        body.addWidget(self.import_row)
         self.queue_dock = QDockWidget('Processing · all matches', self)
         self.queue_dock.setObjectName('globalQueue')
         self.queue_dock.setAllowedAreas(Qt.DockWidgetArea.BottomDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
@@ -399,7 +418,7 @@ class Studio(QMainWindow):
         self.queue_dock.setWidget(self.queue_tab())
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.queue_dock)
         self.queue_dock.setFloating(True)
-        self.queue_dock.resize(760, 460)
+        self.queue_dock.resize(QSize(760, 460).boundedTo(available_size(self)))
         self.queue_dock.hide()
         for key, callback in [('Ctrl+0', self.show_queue), ('Ctrl+B', self.toggle_library), ('Ctrl+Q', self.close)]:
             action = QShortcut(QKeySequence(key), self)
@@ -571,10 +590,9 @@ class Studio(QMainWindow):
         self.plays.setMinimumHeight(50)
         self.plays.currentRowChanged.connect(self.preview_play)
         inspector.addWidget(self.plays, 1)
-        self.play_editor = QDialog(self)
+        self.play_editor = ContentDialog(self, 400)
         self.play_editor.setWindowTitle('Edit play')
-        self.play_editor.setMinimumWidth(380)
-        editor_layout = QVBoxLayout(self.play_editor)
+        editor_layout = self.play_editor.body
         editor_layout.setContentsMargins(18, 18, 18, 18)
         editor_layout.setSpacing(10)
         editor_layout.addWidget(label('Edit play', 'title'))
@@ -707,15 +725,13 @@ class Studio(QMainWindow):
         self.queue_label = label('', 'muted')
         self.queue_label.setWordWrap(True)
         layout.addWidget(self.queue_label)
-        self.job_progress = QProgressBar()
+        self.job_progress = ProgressBar('Current video progress')
         self.job_progress.setRange(0, 100)
-        self.job_progress.setFormat('Current video · %p%')
         self.job_progress.setValue(0)
-        self.job_progress.setTextVisible(False)
-        self.job_progress.setFixedHeight(5)
         self.job_progress.valueChanged.connect(self.queue_progress_changed)
         layout.addWidget(self.job_progress)
         self.queue_list = QListWidget()
+        self.queue_list.setMinimumHeight(44)
         self.queue_list.setObjectName('queueJobs')
         self.queue_list.setMaximumHeight(165)
         layout.addWidget(self.queue_list)
@@ -1307,13 +1323,26 @@ class Studio(QMainWindow):
         self.field_state.setText(f'{count} {corners} · unsaved')
         self.update_actions()
 
+    def confirm_save(self, title, prompt):
+        buttons = QMessageBox.StandardButton
+        box = QMessageBox(QMessageBox.Icon.Question, title, prompt,
+                          buttons.Save | buttons.Discard | buttons.Cancel, self)
+        # Some desktops use “Close without Saving” even when switching videos.
+        # Its longer label gets clipped by Qt's native message-box layout.
+        box.button(buttons.Discard).setText('Discard')
+        box.setDefaultButton(buttons.Save)
+        box.setEscapeButton(buttons.Cancel)
+        box.exec()
+        result = box.standardButton(box.clickedButton())
+        box.deleteLater()
+        return result if result in (buttons.Save, buttons.Discard) else buttons.Cancel
+
     def resolve_dirty(self):
         if not self.resolve_marker_dirty():
             return False
         if not self.dirty:
             return True
-        response = QMessageBox.question(self, 'Save your field?', 'Save the field before leaving this video?',
-            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
+        response = self.confirm_save('Save your field?', 'Save the field before leaving this video?')
         if response == QMessageBox.StandardButton.Cancel:
             return False
         if response == QMessageBox.StandardButton.Save:
@@ -1465,14 +1494,14 @@ class Studio(QMainWindow):
         origin_token = self.load_token
         self.importing = True
         self.import_progress.setValue(0)
-        self.import_progress.setVisible(True)
+        self.import_row.show()
         self.statusBar().showMessage('Importing footage… You can keep browsing your library.')
         self.update_actions()
         def success(count):
             self.import_complete(name, count, origin_token)
         def failure(message):
             self.importing = False
-            self.import_progress.hide()
+            self.import_row.hide()
             self.update_actions()
             self.show_error(message)
         task = self.task(lambda progress: library.import_videos(root, name, dialog.files, progress), success, failure)
@@ -1480,7 +1509,7 @@ class Studio(QMainWindow):
 
     def import_complete(self, name, count, origin_token):
         self.importing = False
-        self.import_progress.hide()
+        self.import_row.hide()
         auto_select = self.load_token == origin_token and not self.dirty and not self.marker_dirty
         self.refresh_library(name if auto_select else None)
         self.statusBar().showMessage(f'Imported {count} videos into {name}. Draw each field to continue.', 10000)
@@ -1682,7 +1711,7 @@ class Studio(QMainWindow):
         self.queue_list.setVisible(self.queue_list.count() > 0)
         if self.queue_list.count():
             row_height = max(32, self.queue_list.sizeHintForRow(0))
-            self.queue_list.setFixedHeight(min(165, row_height*self.queue_list.count()+12))
+            self.queue_list.setMaximumHeight(min(165, row_height*self.queue_list.count()+12))
         self.queue_label.setText('External processing is running. New jobs wait here and start automatically afterward.' if external else
                                  'Processing one match at a time. You can browse other matches while Scout works.' if busy or self.jobs.pending else
                                  'No jobs waiting. Use Find plays or Export clips to start a job.')
@@ -1834,8 +1863,7 @@ class Studio(QMainWindow):
     def resolve_marker_dirty(self):
         if not self.marker_dirty:
             return True
-        response = QMessageBox.question(self, 'Save play changes?', 'Save your marker changes before continuing?',
-            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
+        response = self.confirm_save('Save play changes?', 'Save your marker changes before continuing?')
         if response == QMessageBox.StandardButton.Save:
             return self.save_play()
         if response == QMessageBox.StandardButton.Discard:
@@ -2184,7 +2212,7 @@ class Studio(QMainWindow):
     def show_shortcuts(self):
         dialog = QDialog(self)
         dialog.setWindowTitle('Scout Studio · Keyboard shortcuts')
-        dialog.resize(760, min(850, self.screen().availableGeometry().height()-100))
+        dialog.resize(QSize(760, 850).boundedTo(available_size(self)))
         layout = QVBoxLayout(dialog)
         layout.addWidget(label('Keyboard shortcuts', 'title'))
         contents = QWidget()
@@ -2261,6 +2289,7 @@ class Studio(QMainWindow):
         geometry = self.settings.value('videoWindowGeometry')
         if geometry is not None:
             dialog.restoreGeometry(geometry)
+        dialog.resize(dialog.size().boundedTo(available_size(dialog)))
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)

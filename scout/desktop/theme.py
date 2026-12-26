@@ -45,7 +45,7 @@ QLabel#title { font-size: 22px; font-weight: 700; }
 QLabel#muted { color: $muted; }
 QLabel#eyebrow { color: $accent; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 QLabel#metric { font-size: 26px; font-weight: 700; }
-QPushButton { background: $raised; border: 1px solid $border; border-radius: 8px; padding: 9px 14px; font-weight: 600; }
+QPushButton { min-height: 16px; background: $raised; border: 1px solid $border; border-radius: 8px; padding: 9px 14px; font-weight: 600; }
 QPushButton:hover { background: $selected; border-color: $focus; }
 QPushButton:pressed, QPushButton:checked { background: $selected; color: $accent; border-color: $focus; }
 QPushButton:disabled { color: $muted; background: $surface; border-color: $border; }
@@ -54,7 +54,7 @@ QPushButton#primary:hover { background: $primary_hover; }
 QPushButton#primary:pressed { background: $selected; color: $accent; }
 QPushButton#primary:disabled { background: $raised; color: $muted; border-color: $border; }
 QPushButton#transportPlay { background: $accent; color: $bg; border: none; border-radius: 16px; }
-QPushButton[iconOnly="true"] { padding: 0; border-radius: 7px; }
+QPushButton[iconOnly="true"] { min-height: 0; padding: 0; border-radius: 7px; }
 QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox { background: $input; border: 1px solid $border; border-radius: 7px; padding: 8px; selection-background-color: $selected; }
 QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus, QSpinBox:focus { border-color: $focus; }
 QWidget#clipExport, QWidget#exportPadding, QScrollArea#exportScroll, QWidget#exportViewport { background: transparent; border: none; }
@@ -95,7 +95,7 @@ QTabBar::tab { min-width: 126px; background: $surface; color: $muted; padding: 8
 QTabBar::tab:hover { color: $text; background: $raised; }
 QTabBar::tab:disabled { color: $muted; }
 QTabBar::tab:selected { color: $accent; background: $selected; border-color: $focus; }
-QProgressBar { background: $border; border: none; border-radius: 4px; height: 7px; text-align: center; }
+QProgressBar { background: $border; border: none; border-radius: 4px; text-align: center; }
 QProgressBar::chunk { background: $focus; border-radius: 4px; }
 QSlider::groove:horizontal { height: 4px; background: $border; border-radius: 2px; }
 QSlider::sub-page:horizontal { background: $accent; }

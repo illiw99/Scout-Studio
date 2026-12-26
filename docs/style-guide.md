@@ -45,6 +45,11 @@ lines in either theme. Keep video letterboxing black.
 
 ## Type and layout
 
+- Size small dialogs to the wrapped text and controls, not a single hard-coded
+  height. Recalculate when validation or retry messages appear. Keep a scroll
+  fallback for large fonts and short screens. The editor and player stay resizable.
+- Put percentages, elapsed time and estimates outside progress tracks. Test the
+  longest button wording and two-line messages at 100%, 150% and 200% scaling.
 - Use the application sans-serif stack. Use 22 px bold for the active title,
   18 px for brand and summary values, 13 px for controls and body copy, and
   11–12 px for compact labels, time and contextual help. Use monospace for logs.

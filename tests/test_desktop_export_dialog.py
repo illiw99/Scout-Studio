@@ -62,7 +62,16 @@ class ExportDialogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             dialog = ExportDialog('Demo', to_plays([Marked(1, 1., 2.)]), Path(folder)/'clips',
                                   QSettings(str(Path(folder)/'prefs.ini'), QSettings.Format.IniFormat))
+            dialog.resize(300, 150)
             dialog.show()
+            self.app.processEvents()
+            self.assertEqual(dialog.minimumSize(), dialog.maximumSize())
+            dialog.pattern.setText('bad/<N>')
+            self.app.processEvents()
+            for field in (dialog.pre_play, dialog.post_play):
+                self.assertTrue(field.parentWidget().rect().contains(field.geometry()))
+                self.assertGreaterEqual(field.lineEdit().height(), field.fontMetrics().height())
+            dialog.pattern.setText('Demo_<N>')
             self.app.processEvents()
             self.assertGreater(dialog.pre_play.lineEdit().width(), 40)
             self.assertFalse(dialog.pre_play.down_button.isEnabled())
