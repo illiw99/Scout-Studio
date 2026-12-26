@@ -8,7 +8,7 @@ without opening settings. Keep the footage larger than any supporting panel.
 
 | View | What leads | Supporting information |
 | --- | --- | --- |
-| First launch | **Set up play detection** | Explain the download, show progress, and offer offline review. After failure, keep the reason, retry and offline choices visible. |
+| First detection | **Set up play detection** | Explain the download, show progress, and offer offline review. After failure, keep the reason, retry and offline choices visible. |
 | Empty library | **Import game** | Describe folder import and what happens to originals. Keep advanced copy/import commands in Library. |
 | Field setup | Camera selector, reference image, **Save field** | Show camera count, duration and saved fields. Guide the next action: add corners, save, switch file or **Find plays**. |
 | Review & export | Video, transport and timeline | Put the plays and clip settings to the right. Keep **Export clips** beside the timeline controls. Hide setup metrics. |

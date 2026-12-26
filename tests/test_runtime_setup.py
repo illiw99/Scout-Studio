@@ -13,6 +13,38 @@ os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 
 @unittest.skipUnless(importlib.util.find_spec('PySide6'),'desktop extra required')
 class RuntimeSetupTests(unittest.TestCase):
+    def test_installed_startup_never_starts_setup_but_detection_still_requests_it(self):
+        code = """
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from PySide6.QtCore import QSettings
+from scout.desktop import app
+
+with tempfile.TemporaryDirectory() as directory:
+    settings = QSettings(str(Path(directory) / 'prefs.ini'), QSettings.Format.IniFormat)
+    with patch('scout.runtime.profile', return_value='bootstrap'), \\
+         patch('scout.desktop.runtime_setup.ensure_setup', return_value=False) as setup, \\
+         patch.object(app.Studio, 'prepare_default_model'), \\
+         patch.object(app, 'QSettings', return_value=settings):
+        def exercise():
+            application = app.QApplication.instance()
+            application.processEvents()
+            setup.assert_not_called()
+            window = next(w for w in application.topLevelWidgets() if isinstance(w, app.Studio))
+            window.enqueue('run')
+            setup.assert_called_once_with(window)
+            assert window.jobs.current is None
+            from scout.desktop.bundle import _dispose_smoke_window
+            _dispose_smoke_window(window, application)
+
+        with patch.object(app.QApplication, 'exec', side_effect=exercise):
+            app.main(['--workspace', directory])
+"""
+        result = subprocess.run([sys.executable, '-c', code], capture_output=True,
+                                text=True, timeout=15, env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen'})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_setup_worker_and_dialog_support_natural_process_exit(self):
         code = '''
 from pathlib import Path

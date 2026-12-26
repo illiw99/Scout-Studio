@@ -1,7 +1,7 @@
 # Small installers and automatic setup
 
 Scout Studio installers include the native review interface, media/export support
-and approved decision models. The first-launch wizard prepares processing tools
+and approved decision models. The on-demand setup wizard prepares processing tools
 from pinned upstream Python wheels in a private environment. No giant runtime
 archives or separate support releases are needed.
 
@@ -13,9 +13,12 @@ Setup never changes a system Python or graphics driver.
 Initial setup and repair need an internet connection to download a verified uv
 bootstrap, managed Python and hash-pinned dependencies from their upstream
 sources. The installer embeds the exact recipes and Scout worker wheel. Progress,
-cancellation and retry run outside the Qt UI thread. Subsequent launches reuse
-the verified private engine. Skipping setup leaves saved reviews and clip export
-available offline. Detection reopens setup when needed.
+cancellation and retry run outside the Qt UI thread. Opening Studio does not start engine setup.
+**Find plays**, model operations requiring the worker, or **Models → Set up
+play detection…** trigger verification on first use in a session. An intact
+engine for this version and recipe is reused offline. A different version,
+changed recipe or cleared cache may require another installation. The optional
+[release check](updates.md) only reads metadata, not installer files.
 
 Processing uses the existing isolated worker job protocol. Footage, fields,
 review files, model packs and detection caches retain their existing behavior.

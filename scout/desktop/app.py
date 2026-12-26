@@ -197,6 +197,10 @@ class Studio(QMainWindow):
         library_menu.addAction('Back up library index…', self.backup_library_index)
         library_menu.addAction('Import library index…', self.import_library_index)
         models_menu = self.menuBar().addMenu('Models')
+        from scout.runtime import profile
+        if profile() == 'bootstrap':
+            models_menu.addAction('Set up play detection…', self.setup_detection)
+            models_menu.addSeparator()
         models_menu.addAction('Import model pack…', self.import_model_pack)
         models_menu.addAction('Activate installed pack…', self.activate_model_pack)
         models_menu.addAction('Roll back model pack', self.rollback_model_pack)
@@ -271,7 +275,6 @@ class Studio(QMainWindow):
         self.detection_profile.addItem('Current detection settings', '')
         self.detection_profile.addItem('Default model · automatic GPU / CPU', 'active-pack')
         self.refresh_pipeline_choices()
-        from scout.runtime import profile
         self.detection_profile.setToolTip('Installed packs use supported acceleration and CPU fallback. Check experimental profiles against reviewed footage, especially distant players.')
         from scout.model_defaults import available
         selected_profile = self.settings.value('detectionProfile',
@@ -787,6 +790,17 @@ class Studio(QMainWindow):
         try:return read_manifest(value[len('pipeline:'):]),None
         except (OSError,ValueError,TypeError,KeyError) as exc:return None,str(exc)
 
+    def setup_detection(self):
+        from scout.desktop.runtime_setup import ensure_setup
+        from scout.processing_runtime import active_engine
+        if active_engine() is not None:
+            self.statusBar().showMessage('Play detection is ready.', 5000)
+            return
+        try:
+            ensure_setup(self)
+        except (OSError, ValueError, RuntimeError) as exc:
+            self.show_error(str(exc))
+
     def prepare_default_model(self):
         from scout.model_defaults import bundled_directory, ensure_default
         directory = bundled_directory()
@@ -794,7 +808,6 @@ class Studio(QMainWindow):
             store = self.model_store()
             def ready(_):
                 self.refresh_pipeline_choices()
-                self.statusBar().showMessage('Decision models ready. The detector is downloaded on first use if needed.',8000)
             self.task(lambda _: ensure_default(store, directory), ready)
 
     def import_model_pack(self):
@@ -2479,19 +2492,10 @@ def main(argv=None):
         root.mkdir(parents=True, exist_ok=True)
     window = Studio(root)
     window.show()
-    from scout.runtime import profile
     if args.update_failed:
         QTimer.singleShot(0, window.updater.report_failure)
     elif getattr(sys, 'frozen', False):
         QTimer.singleShot(1500, window.updater.startup)
-    if profile() == 'bootstrap':
-        from .runtime_setup import ensure_setup
-        def prepare_engine():
-            try:
-                ensure_setup(window)
-            except (OSError, ValueError, RuntimeError) as exc:
-                window.show_error(str(exc))
-        QTimer.singleShot(0, prepare_engine)
     return app.exec()
 
 

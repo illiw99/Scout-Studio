@@ -70,6 +70,20 @@ class PipRuntimeTests(unittest.TestCase):
             self.assertEqual(sentinel.read_text(),'untouched')
             before=len(commands);store.ensure(engine);self.assertEqual(len(commands),before)
 
+    def test_new_session_verifies_cached_engine_without_installing_or_downloading(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store, engine, _ = self.setup_store(Path(directory))
+            ready = store.ensure(engine)
+            reopened = RuntimeStore(store.catalogue, store.root, offline_parts=store.assets)
+            messages = []
+            with patch.object(reopened, 'open_url', side_effect=AssertionError('unexpected download')), \
+                 patch.object(reopened, '_run', side_effect=AssertionError('unexpected installation')), \
+                 patch.object(reopened, 'probe', side_effect=store.probe) as probe:
+                result = reopened.ensure(engine, progress=lambda text, percent: messages.append(text))
+            self.assertEqual(result, ready)
+            probe.assert_called_once()
+            self.assertIn('Checking installed processing packages', messages)
+
     def test_changed_installed_package_is_rejected_and_repaired_without_user_data_loss(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);store,engine,_=self.setup_store(root);ready=store.ensure(engine)

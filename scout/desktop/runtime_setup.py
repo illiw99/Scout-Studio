@@ -1,4 +1,4 @@
-"""The same cancellable first-launch setup on every supported desktop."""
+"""Cancellable on-demand setup on every supported desktop."""
 from threading import Event
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
@@ -47,11 +47,11 @@ class RuntimeSetupDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(14)
-        title = QLabel('Set up play detection')
-        title.setObjectName('title')
-        layout.addWidget(title)
-        explanation = QLabel('Stay online while Scout downloads the tools for automatic play detection. '
-                             'You can skip this step to review and export saved plays offline.')
+        self.title = QLabel('Preparing play detection')
+        self.title.setObjectName('title')
+        layout.addWidget(self.title)
+        explanation = QLabel('Scout checks installed tools first. Only missing tools need a download. '
+                             'You can review and export saved plays without setup.')
         explanation.setObjectName('muted')
         explanation.setWordWrap(True)
         layout.addWidget(explanation)
@@ -80,6 +80,8 @@ class RuntimeSetupDialog(QDialog):
         if self.busy:
             return
         self.busy = True
+        self.title.setText('Repairing play detection' if repair else 'Preparing play detection')
+        self.status.setText('Checking your computer…')
         self.cancelled = Event()
         self.retry.hide()
         self.skip.setEnabled(True)
@@ -93,6 +95,10 @@ class RuntimeSetupDialog(QDialog):
 
     def report_progress(self, message, percent):
         if not self.cancelled.is_set():
+            if message == 'Checking installed processing packages':
+                self.title.setText('Checking installed tools')
+            elif message.startswith(('Downloading', 'Installing')):
+                self.title.setText('Setting up play detection')
             ongoing = message.startswith(('Checking', 'Installing', 'Downloading'))
             self.status.setText(message if ongoing else f'{message} · {percent}%')
             self.progress.setRange(0, 0 if ongoing else 100)
@@ -111,6 +117,7 @@ class RuntimeSetupDialog(QDialog):
         if self.cancelled.is_set():
             super().reject()
             return
+        self.title.setText('Play detection is not ready')
         self.status.setText(message + '\nYou can retry or use review and export without detection.')
         self.retry.setText('Repair and retry')
         self.retry.show()

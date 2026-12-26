@@ -8,8 +8,10 @@ Download an installer from [GitHub Releases](https://github.com/illiw99/Scout-St
 Installers appear after a version tag promotes the exact files from a successful
 main-branch build and installation-test run; tags do not rebuild installers.
 Python, the native Qt GUI, media/export support and our decision models are bundled.
-On first launch the same setup wizard automatically downloads and verifies the
-processing engine appropriate for the computer. See [automatic setup](runtime-delivery.md).
+Opening Studio, reviewing footage and exporting saved clips do not start an
+engine download. The first **Find plays** request verifies the processing engine
+and installs it if missing. To prepare before going offline, use **Models →
+Set up play detection…**. The first detection may also need detector weights. See [automatic setup](runtime-delivery.md).
 
 | Platform | Download | Install |
 | --- | --- | --- |
@@ -40,7 +42,7 @@ Footage, fields, reviews, configuration
 and exports live outside the installed application; uninstalling keeps that library.
 Installers include our approved play decision model and selected Person
 Transformer with their matching configuration. Large inference libraries are
-downloaded by the first-launch setup wizard, rather than embedded in every
+downloaded on demand, rather than embedded in every
 installer. Personal footage and generic
 pretrained detector weights are excluded. First detection fetches verified YOLO
 weights and, on CPU, prepares a cached OpenVINO/ONNX export. Later runs reuse
