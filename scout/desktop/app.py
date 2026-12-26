@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QScrollBar, QAbstractSpinBox, QGridLayout, QDockWidget, QMenu, QSizePolicy, QScrollArea, QStackedWidget,
 )
 
+from scout import __version__
 from scout.media import grab_frame
 from scout.groundtruth import Marked
 from . import library
@@ -2547,6 +2548,7 @@ def main(argv=None):
     configure_windows_app_id()
     app = QApplication([sys.argv[0]])
     app.setApplicationName('Scout Studio')
+    app.setApplicationVersion(__version__)
     app.setOrganizationName('Scout')
     app.setWindowIcon(QIcon(str(application_icon_path())))
     app.setStyle('Fusion')

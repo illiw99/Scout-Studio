@@ -203,6 +203,27 @@ class UpdateUiTests(unittest.TestCase):
         dialog.hide()
         dialog.deleteLater()
 
+    def test_about_shows_running_version_and_live_status_without_network(self):
+        from PySide6.QtWidgets import QLabel
+        from scout import __version__
+        menu = next(a.menu() for a in self.window.menuBar().actions() if a.text() == 'Help')
+        action = next(a for a in menu.actions() if a.text() == 'About Scout Studio')
+        with patch('scout.updates.check') as lookup:
+            action.trigger()
+            self.app.processEvents()
+            self.assertTrue(self.ui.about.isVisible())
+            labels = [label.text() for label in self.ui.about.findChildren(QLabel)]
+            self.assertIn(f'Version {__version__}', labels)
+            self.assertTrue(any('Qt ' in label for label in labels))
+            self.ui.finished(candidate(), '')
+            self.assertIn(candidate().version, self.ui.update_status.text())
+            self.ui.finished(None, '')
+            self.assertIn('up to date', self.ui.update_status.text())
+            self.ui.finished(None, 'offline')
+            self.assertIn('Could not check', self.ui.update_status.text())
+            lookup.assert_not_called()
+            self.ui.about.close()
+
     def test_background_check_is_quiet_optional_and_nonblocking(self):
         self.ui.automatic.setVisible(True)
         self.ui.automatic.setChecked(False)

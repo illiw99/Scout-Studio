@@ -6,7 +6,7 @@ from time import monotonic
 import sys
 from threading import Event, Thread
 
-from PySide6.QtCore import QObject, QStandardPaths, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QObject, QStandardPaths, QSysInfo, QTimer, QUrl, Qt, Signal, qVersion
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton
 
@@ -143,6 +143,33 @@ class UpdateController(QObject):
         window.statusBar().addPermanentWidget(self.notice)
         self.notice.hide()
 
+        menu.addSeparator()
+        self.about = ContentDialog(window, 420)
+        self.about.setWindowTitle('About Scout Studio')
+        menu.addAction('About Scout Studio', self.about.open)
+        heading = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(window.windowIcon().pixmap(44, 44))
+        heading.addWidget(logo)
+        title = QLabel('Scout Studio')
+        title.setObjectName('title')
+        heading.addWidget(title, 1)
+        self.about.body.addLayout(heading)
+        version = QLabel(f'Version {__version__}')
+        version.setObjectName('instruction')
+        version.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.about.body.addWidget(version)
+        build = QLabel(f'{QSysInfo.prettyProductName()} · {QSysInfo.buildCpuArchitecture()} · Qt {qVersion()}')
+        build.setObjectName('muted')
+        build.setWordWrap(True)
+        self.about.body.addWidget(build)
+        self.update_status = QLabel('Updates have not been checked this session.')
+        self.update_status.setWordWrap(True)
+        self.about.body.addWidget(self.update_status)
+        close = QPushButton('Close')
+        close.clicked.connect(self.about.accept)
+        self.about.body.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
+
     def startup(self):
         if self.automatic.isVisible() and self.automatic.isChecked():
             self.check(automatic=True)
@@ -156,6 +183,7 @@ class UpdateController(QObject):
         if self.checking:
             return
         self.checking = True
+        self.update_status.setText('Checking for updates…')
         # A slow network must not keep an otherwise idle Studio open on exit.
         Thread(target=self.lookup, daemon=True, name='Scout update check').start()
 
@@ -174,12 +202,15 @@ class UpdateController(QObject):
         self.checking = False
         manual, self.manual = self.manual, False
         if not manual and not self.automatic.isChecked():
+            self.update_status.setText('Automatic update checks are off.')
             return
         if message:
+            self.update_status.setText('Could not check for updates. Try again from Help.')
             if manual:
                 self.window.show_error(message)
             return
         self.available = result
+        self.update_status.setText(f'Version {result.version} is available.' if result else 'Scout Studio is up to date.')
         self.notice.setVisible(result is not None)
         if result:
             self.notice.setText(f'Update to {result.version}…')

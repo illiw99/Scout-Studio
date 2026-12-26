@@ -6,6 +6,10 @@ Scout Studio provides a native desktop window for the complete match workflow.
 Open **Scout Studio** from the Linux Applications menu after the one-time setup
 below. Day-to-day use needs no terminal or Python knowledge.
 
+Open **Help → About Scout Studio** to see the running version, platform, Qt
+version and the latest update status. Opening About works offline and does
+not start an update check.
+
 The welcome screen opens with **Import game**. The sidebar appears when the
 library has entries. **Library → New empty match…** is also available before
 the first import. An empty or unavailable game
